@@ -1,14 +1,14 @@
 // Central place for every setting the app reads from environment variables.
 // Values are read lazily so a missing variable only fails the request that needs it.
 
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `Missing environment variable ${name}. Add it in Vercel → Project → Settings → Environment Variables (see .env.example).`,
-    );
+function required(name: string, ...fallbacks: string[]): string {
+  for (const key of [name, ...fallbacks]) {
+    const value = process.env[key];
+    if (value) return value;
   }
-  return value;
+  throw new Error(
+    `Missing environment variable ${name}. Add it in Vercel → Project → Environments → Production (see .env.example).`,
+  );
 }
 
 export const config = {
@@ -27,7 +27,8 @@ export const config = {
   get webhookVerifyToken() {
     return required("META_WEBHOOK_VERIFY_TOKEN");
   },
-  get sessionSecret() {
+  /** Used to encrypt platform access tokens before they're stored. */
+  get encryptionSecret() {
     return required("SESSION_SECRET");
   },
   get graphVersion() {
@@ -36,16 +37,39 @@ export const config = {
   get redirectUri() {
     return `${this.appUrl}/api/auth/meta/callback`;
   },
+  // Supabase: the Vercel integration sets these automatically.
+  get supabaseUrl() {
+    return required("NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_URL");
+  },
+  get supabasePublishableKey() {
+    return required(
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_PUBLISHABLE_KEY",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "SUPABASE_ANON_KEY",
+    );
+  },
+  get supabaseSecretKey() {
+    return required("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY");
+  },
 };
 
-/** Lists which required variables are missing, for the setup checklist on the home page. */
+const REQUIRED_GROUPS: [string, string[]][] = [
+  ["APP_URL", []],
+  ["META_APP_ID", []],
+  ["META_APP_SECRET", []],
+  ["META_CONFIG_ID", []],
+  ["META_WEBHOOK_VERIFY_TOKEN", []],
+  ["SESSION_SECRET", []],
+  ["NEXT_PUBLIC_SUPABASE_URL", ["SUPABASE_URL"]],
+  [
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+    ["SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"],
+  ],
+  ["SUPABASE_SECRET_KEY", ["SUPABASE_SERVICE_ROLE_KEY"]],
+];
+
+/** Lists which required settings are missing, for the setup screen. */
 export function missingEnv(): string[] {
-  return [
-    "APP_URL",
-    "META_APP_ID",
-    "META_APP_SECRET",
-    "META_CONFIG_ID",
-    "META_WEBHOOK_VERIFY_TOKEN",
-    "SESSION_SECRET",
-  ].filter((name) => !process.env[name]);
+  return REQUIRED_GROUPS.filter(([name, alts]) => ![name, ...alts].some((k) => process.env[k])).map(([n]) => n);
 }

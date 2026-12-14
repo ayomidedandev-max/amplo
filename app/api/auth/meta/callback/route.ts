@@ -1,12 +1,14 @@
 // Step 2 of connecting Instagram: Meta sends the person back here with a one-time code.
-
+// We swap it for a token, then save each Instagram account to the workspace (token encrypted).
 import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
+import { encrypt } from "@/lib/crypto";
 import { exchangeCode, getInstagramAccounts, MetaError } from "@/lib/meta";
-import { saveSession } from "@/lib/session";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspace } from "@/lib/workspace";
 
-function backHome(params: Record<string, string>) {
-  const url = new URL("/", config.appUrl);
+function go(path: string, params: Record<string, string> = {}) {
+  const url = new URL(path, config.appUrl);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = NextResponse.redirect(url);
   res.cookies.delete("stack_oauth_state");
@@ -14,33 +16,46 @@ function backHome(params: Record<string, string>) {
 }
 
 export async function GET(request: NextRequest) {
+  const { user, org } = await requireWorkspace();
   const params = request.nextUrl.searchParams;
+  const fail = (message: string) => go("/onboarding/connect", { error: message });
 
   const metaError = params.get("error_description") || params.get("error");
-  if (metaError) return backHome({ error: metaError });
-
+  if (metaError) return fail(metaError);
   const code = params.get("code");
   const state = params.get("state");
-  const expectedState = request.cookies.get("stack_oauth_state")?.value;
-  if (!code) return backHome({ error: "Meta did not send a login code." });
-  if (!state || state !== expectedState) {
-    return backHome({ error: "The login session expired or didn't match. Please try connecting again." });
+  if (!code) return fail("Meta did not send a login code. Please try again.");
+  if (!state || state !== request.cookies.get("stack_oauth_state")?.value) {
+    return fail("The login session expired or didn't match. Please try connecting again.");
   }
 
   try {
     const { accessToken, expiresAt } = await exchangeCode(code);
     const accounts = await getInstagramAccounts(accessToken);
-    await saveSession({ accessToken, expiresAt, accounts, connectedAt: Date.now() });
     if (accounts.length === 0) {
-      return backHome({
-        error:
-          "Connected, but no Instagram professional account was shared. Check the account is a Business or Creator account and that you selected it during login.",
-      });
+      return fail(
+        "No Instagram professional account was shared. Check it's a Business or Creator account and that you ticked it during login.",
+      );
     }
-    return backHome({ connected: "1" });
+    const admin = createAdminClient();
+    const { error } = await admin.from("social_accounts").upsert(
+      accounts.map((a) => ({
+        organization_id: org.id,
+        platform: "instagram",
+        external_id: a.id,
+        username: a.username,
+        access_token_encrypted: encrypt(accessToken),
+        token_expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+        status: "connected",
+        connected_by: user.id,
+        updated_at: new Date().toISOString(),
+      })),
+      { onConflict: "organization_id,platform,external_id" },
+    );
+    if (error) throw error;
+    return go("/home", { connected: accounts.map((a) => "@" + a.username).join(", ") });
   } catch (err) {
     console.error("Meta callback failed", err instanceof MetaError ? err.details : err);
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return backHome({ error: `Could not finish connecting: ${message}` });
+    return fail(`Could not finish connecting: ${err instanceof Error ? err.message : "unknown error"}`);
   }
 }

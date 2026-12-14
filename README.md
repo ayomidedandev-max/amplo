@@ -7,16 +7,21 @@ Instagram API with Unified Login, then publish an image post from our own app.
 
 ## How it works
 
+Next.js app on Vercel, Supabase for the database, sign-in and photo storage, Meta's Instagram API for publishing.
+
 | Path | What it does |
 | --- | --- |
-| `/` | Setup checklist → Connect Instagram → publish a test post |
-| `/api/auth/meta/login` | Sends the person to Meta's login popup |
-| `/api/auth/meta/callback` | Receives the login code, swaps it for a token, saves it in an encrypted cookie |
-| `/api/webhooks/meta` | Meta webhook verification (GET) and events (POST) |
-| `/privacy`, `/data-deletion` | Draft pages Meta asks for |
-| `public/test-post.jpg` | Default image for the test post |
+| `/` | Landing page (or setup checklist if settings are missing) |
+| `/login`, `/auth/callback` | Email sign-in link (no passwords) |
+| `/onboarding`, `/onboarding/connect` | Create a workspace, then connect Instagram |
+| `/home` | Recent posts and connected accounts |
+| `/compose` | Upload a photo, write a caption and hashtags, post now |
+| `/api/auth/meta/*` | Instagram connection (Unified Login); tokens are encrypted and stored per workspace |
+| `/api/webhooks/meta` | Meta webhook verification and events |
 
-Meta API code lives in `lib/meta.ts`. Settings come from environment variables (`.env.example`).
+Database schema: `supabase/migrations/`. Migrations run automatically before each build (`scripts/migrate.mjs`),
+using `POSTGRES_URL` from the Supabase integration. Row Level Security keeps each workspace's data private;
+access tokens are never readable from the browser.
 
 ## Deploy and connect
 

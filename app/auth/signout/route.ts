@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
-import { clearSession } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST() {
-  await clearSession();
+  const supabase = await createClient();
+  await supabase.auth.signOut();
   return NextResponse.redirect(new URL("/", config.appUrl), 303);
 }

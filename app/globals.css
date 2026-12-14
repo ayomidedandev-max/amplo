@@ -28,7 +28,8 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.6;
 }
-main { max-width: 640px; margin: 0 auto; padding: 48px 20px; }
+main { max-width: 640px; margin: 0 auto; padding: 40px 20px; }
+@media (max-width: 600px) { main { padding: 24px 16px; } }
 h1 { font-size: 28px; margin: 0 0 4px; }
 h2 { font-size: 18px; margin: 0 0 12px; }
 .sub { color: var(--muted); margin: 0 0 32px; }
@@ -54,3 +55,46 @@ code { font-size: 13px; background: var(--bg); padding: 2px 6px; border-radius: 
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 footer { color: var(--muted); font-size: 13px; margin-top: 32px; }
 footer a { color: var(--muted); }
+
+/* App shell */
+.topbar { background: var(--card); border-bottom: 1px solid var(--border); }
+.topbar-inner { max-width: 1080px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+.topnav { display: flex; align-items: center; gap: 16px; }
+.topnav a:not(.button) { color: var(--text); text-decoration: none; }
+.who { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+main.wide { max-width: 1080px; }
+.button.small, button.small { padding: 6px 12px; font-size: 14px; }
+.muted { color: var(--muted); }
+.muted-link { color: var(--muted); text-align: center; }
+.step { color: var(--muted); margin: 0; font-size: 14px; }
+.row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+/* Home */
+.home-grid { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.home-main { flex: 999 1 520px; min-width: 0; display: grid; gap: 20px; }
+.home-side { flex: 1 1 280px; display: grid; gap: 20px; }
+.post-list, .account-list { list-style: none; margin: 0; padding: 0; }
+.post-list li { padding: 14px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+.post-list li:first-child { border-top: 0; }
+.post-meta { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+.caption { margin: 0; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.variants { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.account-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+.pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); }
+.pill.published { color: var(--ok); border-color: var(--ok); }
+.pill.failed { color: var(--bad); border-color: var(--bad); }
+.pill.partially_published { color: #b26b00; border-color: #b26b00; }
+
+/* Composer */
+.compose { display: flex; flex-wrap: wrap; gap: 24px; }
+.compose > .stack-form { flex: 999 1 380px; min-width: 0; }
+.preview { flex: 1 1 260px; }
+fieldset.accounts { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+fieldset.accounts legend { font-weight: 500; margin-bottom: 6px; }
+.account-chip { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 500; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; }
+.ig-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; max-width: 320px; margin: 0 auto; }
+.ig-head { padding: 10px; font-weight: 600; font-size: 14px; }
+.ig-card img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.ig-empty { aspect-ratio: 4 / 5; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.ig-caption { padding: 10px; margin: 0; font-size: 14px; white-space: pre-line; }

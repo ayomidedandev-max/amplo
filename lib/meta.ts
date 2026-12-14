@@ -2,7 +2,8 @@
 // Flow: Instagram API with Unified Login → token exchange → publish an image.
 
 import { config } from "./config";
-import type { InstagramAccount } from "./session";
+
+export type InstagramAccount = { id: string; username: string };
 
 export class MetaError extends Error {
   constructor(
