@@ -6,14 +6,19 @@ import { createClient } from "@/lib/supabase/server";
 export type LoginState = { status: "idle" } | { status: "sent"; email: string } | { status: "error"; message: string };
 
 export async function sendSignInLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const email = String(formData.get("email") || "")
+    .trim()
+    .toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { status: "error", message: "Enter a valid email address." };
   }
+  const next = safeNext(String(formData.get("next") || ""));
+  const redirectTo = new URL("/auth/callback", config.appUrl);
+  if (next) redirectTo.searchParams.set("next", next);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${config.appUrl}/auth/callback`, shouldCreateUser: true },
+    options: { emailRedirectTo: redirectTo.toString(), shouldCreateUser: true },
   });
   if (error) {
     const message = /rate limit/i.test(error.message)
@@ -22,4 +27,9 @@ export async function sendSignInLink(_prev: LoginState, formData: FormData): Pro
     return { status: "error", message };
   }
   return { status: "sent", email };
+}
+
+/** Only allow returning to a page on this site (never another website). */
+function safeNext(next: string): string | null {
+  return next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : null;
 }

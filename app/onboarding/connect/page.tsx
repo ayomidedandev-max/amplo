@@ -6,7 +6,7 @@ import { requireWorkspace } from "@/lib/workspace";
 export const metadata = { title: "Connect Instagram · Stack" };
 
 export default async function Connect({ searchParams }: PageProps<"/onboarding/connect">) {
-  await requireWorkspace();
+  const { org } = await requireWorkspace();
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : null;
   return (
@@ -17,6 +17,9 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
         <p className="muted">Stack posts for you. We never see your password, and you can disconnect at any time.</p>
       </div>
       {error && <p className="notice error">{error}</p>}
+      {org.role !== "admin" && (
+        <p className="notice info">Only admins can connect accounts. Ask an admin of {org.name} to do this step.</p>
+      )}
       <div className="stack-sm callout">
         <b className="small">Quick check before you connect</b>
         <ul className="checklist">

@@ -321,3 +321,4 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .menu-item svg { grid-row: span 2; align-self: center; }
 .menu-item .hint { grid-column: 2; font-size: 12px; }
 .danger-text { color: var(--bad); }
+.invite-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }

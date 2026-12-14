@@ -17,6 +17,15 @@ const MAX_RATIO = 1.91; // and widest (1.91:1)
 const MAX_PHOTOS = 10;
 
 type Photo = { id: string; url: string; name: string; size: number; ratio: number | null; upload: Upload };
+
+/** What an existing scheduled post looks like when opened for editing. */
+export type ComposeInitial = {
+  postId: string;
+  caption: string;
+  accountIds: string[];
+  scheduledLocal: string; // "YYYY-MM-DDTHH:mm" in the workspace zone
+  photos: { id: string; url: string; ratio: number }[];
+};
 type Upload =
   | { state: "idle" }
   | { state: "uploading"; progress: number }
@@ -43,22 +52,34 @@ export function ComposeForm({
   timeZone,
   minLocal,
   favorites,
+  initial,
 }: {
+  initial?: ComposeInitial;
   accounts: Account[];
   timeZone: string;
   minLocal: string;
   favorites: Favorites;
 }) {
   const [state, action, pending] = useActionState<ComposeState, FormData>(savePost, { status: "idle" });
-  const [selected, setSelected] = useState<string[]>(accounts.slice(0, 1).map((a) => a.id));
-  const [caption, setCaption] = useState("");
+  const [selected, setSelected] = useState<string[]>(initial?.accountIds ?? accounts.slice(0, 1).map((a) => a.id));
+  const [caption, setCaption] = useState(initial?.caption ?? "");
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState("");
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>(
+    () =>
+      initial?.photos.map((p, i) => ({
+        id: p.id,
+        url: p.url,
+        name: `Photo ${i + 1}`,
+        size: 0,
+        ratio: p.ratio,
+        upload: { state: "done", path: `existing:${p.id}` },
+      })) ?? [],
+  );
   const [pickError, setPickError] = useState<string | null>(null);
   const [fit, setFit] = useState<"crop" | "fit">("crop");
   const [slide, setSlide] = useState(0);
-  const [when, setWhen] = useState<"now" | "later">("now");
+  const [when, setWhen] = useState<"now" | "later">(initial ? "later" : "now");
   const [showPreview, setShowPreview] = useState(false);
 
   const fullCaption = useMemo(() => [caption.trim(), tags.join(" ")].filter(Boolean).join("\n\n"), [caption, tags]);
@@ -124,8 +145,10 @@ export function ComposeForm({
   const removePhoto = (photo: Photo) => {
     setPhotos((list) => list.filter((p) => p.id !== photo.id));
     setSlide(0);
-    URL.revokeObjectURL(photo.url);
-    if (photo.upload.state === "done") void discardUpload(photo.upload.path);
+    if (photo.url.startsWith("blob:")) URL.revokeObjectURL(photo.url);
+    // Only brand-new uploads are thrown away; existing photos are handled when you save.
+    if (photo.upload.state === "done" && !photo.upload.path.startsWith("existing:"))
+      void discardUpload(photo.upload.path);
   };
   const over = fullCaption.length > 2200;
   const previewAccount = accounts.find((a) => selected.includes(a.id)) ?? accounts[0];
@@ -145,7 +168,15 @@ export function ComposeForm({
     return (
       <div className="page">
         <section className="card stack" style={{ maxWidth: 560 }}>
-          <h1>{state.status === "scheduled" ? "Scheduled" : allOk ? "Published" : "Some posts didn't go out"}</h1>
+          <h1>
+            {state.status === "scheduled"
+              ? state.edited
+                ? "Changes saved"
+                : "Scheduled"
+              : allOk
+                ? "Published"
+                : "Some posts didn't go out"}
+          </h1>
           {state.status === "scheduled" ? (
             <p className="notice success">
               Stack will post it on {state.when} ({timeZone}).
@@ -193,12 +224,13 @@ export function ComposeForm({
   return (
     <form action={action} className="page compose-page">
       <div className="page-head">
-        <h1>New post</h1>
+        <h1>{initial ? "Edit scheduled post" : "New post"}</h1>
         <Link href="/home" className="button ghost desktop-only">
           Cancel
         </Link>
       </div>
 
+      {initial && <input type="hidden" name="edit_post_id" value={initial.postId} />}
       <div className="compose-grid">
         <section className="card form">
           <fieldset className="radio-row">
@@ -405,7 +437,14 @@ export function ComposeForm({
               <Clock aria-hidden="true" />
             </label>
           </fieldset>
-          {when === "later" && <SchedulePicker nowLocal={minLocal} timeZone={timeZone} favorites={favorites} />}
+          {when === "later" && (
+            <SchedulePicker
+              nowLocal={minLocal}
+              timeZone={timeZone}
+              favorites={favorites}
+              initialLocal={initial?.scheduledLocal}
+            />
+          )}
 
           {state.status === "error" && <p className="notice error">{state.message}</p>}
         </section>
@@ -457,13 +496,19 @@ export function ComposeForm({
           className="grow"
           disabled={pending || uploading || !allUploaded || over || selected.length === 0}
         >
-          {pending
-            ? when === "now"
-              ? "Publishing… (up to a minute)"
-              : "Scheduling…"
-            : when === "now"
-              ? "Post now"
-              : "Schedule post"}
+          {uploading
+            ? "Uploading photos…"
+            : pending
+              ? when === "now"
+                ? "Publishing… (up to a minute)"
+                : initial
+                  ? "Saving…"
+                  : "Scheduling…"
+              : when === "now"
+                ? "Post now"
+                : initial
+                  ? "Save changes"
+                  : "Schedule post"}
           {when === "now" ? <Send aria-hidden="true" /> : <Clock aria-hidden="true" />}
         </button>
       </div>

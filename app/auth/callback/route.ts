@@ -20,5 +20,7 @@ export async function GET(request: NextRequest) {
       "That sign-in link has expired or was opened in a different browser. Request a new one and open it in this browser.",
     );
   }
-  return NextResponse.redirect(new URL("/home", config.appUrl));
+  const next = params.get("next");
+  const safe = next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
+  return NextResponse.redirect(new URL(safe, config.appUrl));
 }

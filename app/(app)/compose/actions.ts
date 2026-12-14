@@ -19,7 +19,7 @@ import { requireWorkspace } from "@/lib/workspace";
 export type ComposeState =
   | { status: "idle" }
   | { status: "published"; results: PublishResult[]; adjusted: FitMode | null }
-  | { status: "scheduled"; when: string; adjusted: FitMode | null }
+  | { status: "scheduled"; when: string; adjusted: FitMode | null; edited?: boolean }
   | { status: "error"; message: string };
 
 const MIN_LEAD_MS = 2 * 60 * 1000; // schedule at least 2 minutes ahead
@@ -89,62 +89,172 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
   }
 
+  // Editing a scheduled post? Make sure it's ours and hasn't started publishing.
+  const editId = String(formData.get("edit_post_id") || "");
+  const supabase = await createClient();
+  let existingMedia: {
+    id: string;
+    storage_path: string;
+    public_url: string;
+    width: number;
+    height: number;
+    bytes: number;
+  }[] = [];
+  if (editId) {
+    const { data: editing } = await supabase
+      .from("posts")
+      .select("id, status, deleted_at")
+      .eq("id", editId)
+      .eq("organization_id", org.id)
+      .maybeSingle();
+    if (!editing || editing.deleted_at) return { status: "error", message: "That post no longer exists." };
+    if (editing.status !== "scheduled") {
+      return { status: "error", message: "This post has already started publishing, so it can't be edited any more." };
+    }
+    const { data } = await admin
+      .from("media")
+      .select("id, storage_path, public_url, width, height, bytes")
+      .eq("post_id", editId);
+    existingMedia = (data ?? []) as typeof existingMedia;
+  }
+
   // 1. Prepare and store the photos now, so a scheduled post has everything it needs later.
   //    In a carousel, every photo takes the first photo's final shape (Instagram's rule).
-  const stored: { path: string; publicUrl: string; width: number; height: number; bytes: number }[] = [];
+  //    Items are either new uploads ("originals/…") or photos the post already has ("existing:<id>").
+  type Item = { reuseId?: string; path: string; publicUrl: string; width: number; height: number; bytes: number };
+  const items: Item[] = [];
+  const originalsToDelete: string[] = [];
   let adjusted: FitMode | null = null;
   try {
     let targetRatio: number | undefined;
-    for (const uploadPath of uploadPaths) {
-      const original = await downloadOriginal(org.id, uploadPath);
+    for (const ref of uploadPaths) {
+      if (ref.startsWith("existing:")) {
+        const m = existingMedia.find((x) => x.id === ref.slice("existing:".length));
+        if (!m)
+          return { status: "error", message: "One of the photos is no longer available. Remove it and try again." };
+        const ratio = m.width / m.height;
+        if (targetRatio === undefined || Math.abs(ratio - targetRatio) / targetRatio < 0.01) {
+          targetRatio ??= ratio;
+          items.push({
+            reuseId: m.id,
+            path: m.storage_path,
+            publicUrl: m.public_url,
+            width: m.width,
+            height: m.height,
+            bytes: m.bytes,
+          });
+          continue;
+        }
+        // Shape no longer matches the (new) cover: re-fit it from the stored copy.
+        const { data: blob } = await admin.storage.from("media").download(m.storage_path);
+        if (!blob) throw new Error("Couldn't read one of the existing photos.");
+        const prepared = await prepareForInstagram(Buffer.from(await blob.arrayBuffer()), fit, targetRatio);
+        adjusted ??= prepared.adjusted;
+        const saved = await storePublicJpeg(org.id, prepared.buffer);
+        items.push({ ...saved, width: prepared.width, height: prepared.height, bytes: prepared.buffer.length });
+        continue;
+      }
+      const original = await downloadOriginal(org.id, ref);
       const prepared = await prepareForInstagram(original, fit, targetRatio);
       targetRatio ??= prepared.ratio;
       adjusted ??= prepared.adjusted;
       const saved = await storePublicJpeg(org.id, prepared.buffer);
-      stored.push({ ...saved, width: prepared.width, height: prepared.height, bytes: prepared.buffer.length });
-      await deleteOriginal(uploadPath);
+      items.push({ ...saved, width: prepared.width, height: prepared.height, bytes: prepared.buffer.length });
+      originalsToDelete.push(ref);
     }
   } catch (err) {
     return { status: "error", message: err instanceof Error ? err.message : "Couldn't process those photos." };
   }
 
-  // 2. Record the post as the signed-in person (RLS checks they belong to this workspace).
-  const supabase = await createClient();
-  const { data: post, error: postErr } = await supabase
-    .from("posts")
-    .insert({
-      organization_id: org.id,
-      created_by: user.id,
-      caption,
-      status: scheduledAt ? "scheduled" : "publishing",
-      scheduled_at: scheduledAt?.toISOString() ?? null,
-    })
-    .select("id")
-    .single();
-  if (postErr || !post) return { status: "error", message: postErr?.message ?? "Couldn't save the post." };
+  // 2. Save the post. A new post is created as the signed-in person (RLS checks the workspace).
+  //    An edit only goes through if the post is still "scheduled" (the timer may have just picked it up).
+  let postId: string;
+  if (editId) {
+    const { data: updated } = await admin
+      .from("posts")
+      .update({
+        caption,
+        status: scheduledAt ? "scheduled" : "publishing",
+        scheduled_at: scheduledAt?.toISOString() ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", editId)
+      .eq("status", "scheduled")
+      .select("id");
+    if (!updated || updated.length === 0) {
+      return {
+        status: "error",
+        message: "This post started publishing while you were editing, so your changes weren't saved.",
+      };
+    }
+    postId = editId;
+    // Photos: keep the reused ones (in their new order), drop the rest.
+    const keep = new Set(items.filter((i) => i.reuseId).map((i) => i.reuseId!));
+    const dropped = existingMedia.filter((m) => !keep.has(m.id));
+    if (dropped.length) {
+      await admin
+        .from("media")
+        .delete()
+        .in(
+          "id",
+          dropped.map((m) => m.id),
+        );
+      const { data: stillUsed } = await admin
+        .from("media")
+        .select("storage_path")
+        .in(
+          "storage_path",
+          dropped.map((m) => m.storage_path),
+        );
+      const used = new Set((stillUsed ?? []).map((x) => x.storage_path));
+      const files = dropped.map((m) => m.storage_path).filter((x) => !used.has(x));
+      if (files.length) await admin.storage.from("media").remove(files);
+    }
+    await admin.from("post_variants").delete().eq("post_id", postId).neq("status", "published");
+  } else {
+    const { data: post, error: postErr } = await supabase
+      .from("posts")
+      .insert({
+        organization_id: org.id,
+        created_by: user.id,
+        caption,
+        status: scheduledAt ? "scheduled" : "publishing",
+        scheduled_at: scheduledAt?.toISOString() ?? null,
+      })
+      .select("id")
+      .single();
+    if (postErr || !post) return { status: "error", message: postErr?.message ?? "Couldn't save the post." };
+    postId = post.id;
+  }
 
-  await admin.from("media").insert(
-    stored.map((m, position) => ({
-      organization_id: org.id,
-      post_id: post.id,
-      storage_path: m.path,
-      public_url: m.publicUrl,
-      mime_type: "image/jpeg",
-      width: m.width,
-      height: m.height,
-      bytes: m.bytes,
-      position,
-      created_by: user.id,
-    })),
-  );
+  for (const [position, item] of items.entries()) {
+    if (item.reuseId) {
+      await admin.from("media").update({ position }).eq("id", item.reuseId);
+    } else {
+      await admin.from("media").insert({
+        organization_id: org.id,
+        post_id: postId,
+        storage_path: item.path,
+        public_url: item.publicUrl,
+        mime_type: "image/jpeg",
+        width: item.width,
+        height: item.height,
+        bytes: item.bytes,
+        position,
+        created_by: user.id,
+      });
+    }
+  }
+  if (originalsToDelete.length) await Promise.all(originalsToDelete.map(deleteOriginal));
+
   const { error: varErr } = await admin
     .from("post_variants")
-    .insert(accounts.map((a) => ({ post_id: post.id, social_account_id: a.id, status: "pending" })));
+    .insert(accounts.map((a) => ({ post_id: postId, social_account_id: a.id, status: "pending" })));
   if (varErr) return { status: "error", message: varErr.message };
 
   if (scheduledAt) {
-    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted };
+    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted, edited: !!editId };
   }
-  const results = await publishPost(post.id);
+  const results = await publishPost(postId);
   return { status: "published", results, adjusted };
 }

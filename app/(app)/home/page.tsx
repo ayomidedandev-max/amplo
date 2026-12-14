@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Link2,
   MoreHorizontal,
+  Pencil,
   Plus,
   RotateCcw,
   Trash2,
@@ -257,6 +258,10 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         <div className="meta">
                           <span className="pill scheduled">Scheduled</span>
                           <span>{handles(p)}</span>
+                          <Link href={`/compose?edit=${p.id}`} className="button secondary small">
+                            Edit
+                            <Pencil aria-hidden="true" />
+                          </Link>
                           <form action={cancelScheduledPost}>
                             <input type="hidden" name="post_id" value={p.id} />
                             <button type="submit" className="secondary small" aria-label="Cancel this scheduled post">

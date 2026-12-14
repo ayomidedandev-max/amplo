@@ -35,7 +35,9 @@ export function SchedulePicker({
   nowLocal,
   timeZone,
   favorites,
+  initialLocal,
 }: {
+  initialLocal?: string;
   nowLocal: string;
   timeZone: string;
   favorites: Favorites;
@@ -78,10 +80,11 @@ export function SchedulePicker({
     .sort();
 
   const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, i)), [today]);
-  const [value, setValue] = useState<Wall>({
-    date: quick[0].date,
-    time: quick[0].time,
-  });
+  const [value, setValue] = useState<Wall>(
+    initialLocal
+      ? { date: initialLocal.slice(0, 10), time: initialLocal.slice(11, 16) }
+      : { date: quick[0].date, time: quick[0].time },
+  );
   const inPast = value.date < today || (value.date === today && value.time <= nowTime);
 
   const dayText = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : dayName(d, "long"));

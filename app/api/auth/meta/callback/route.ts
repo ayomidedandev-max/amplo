@@ -5,7 +5,7 @@ import { config } from "@/lib/config";
 import { encrypt } from "@/lib/crypto";
 import { exchangeCode, getInstagramAccounts, MetaError } from "@/lib/meta";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireWorkspace } from "@/lib/workspace";
+import { requireAdmin } from "@/lib/workspace";
 
 function go(path: string, params: Record<string, string> = {}) {
   const url = new URL(path, config.appUrl);
@@ -16,7 +16,7 @@ function go(path: string, params: Record<string, string> = {}) {
 }
 
 export async function GET(request: NextRequest) {
-  const { user, org } = await requireWorkspace();
+  const { user, org } = await requireAdmin();
   const params = request.nextUrl.searchParams;
   const fail = (message: string) => go("/onboarding/connect", { error: message });
 
