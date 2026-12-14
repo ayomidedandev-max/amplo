@@ -1,6 +1,15 @@
 "use server";
 
-import { prepareForInstagram, storePublicJpeg } from "@/lib/media";
+import {
+  ACCEPTED_IMAGES,
+  MAX_UPLOAD_BYTES,
+  createUploadTicket,
+  deleteOriginal,
+  downloadOriginal,
+  prepareForInstagram,
+  storePublicJpeg,
+  type FitMode,
+} from "@/lib/media";
 import { publishPost, type PublishResult } from "@/lib/publisher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -9,19 +18,36 @@ import { requireWorkspace } from "@/lib/workspace";
 
 export type ComposeState =
   | { status: "idle" }
-  | { status: "published"; results: PublishResult[]; cropped: boolean }
-  | { status: "scheduled"; when: string; cropped: boolean }
+  | { status: "published"; results: PublishResult[]; adjusted: FitMode | null }
+  | { status: "scheduled"; when: string; adjusted: FitMode | null }
   | { status: "error"; message: string };
 
 const MIN_LEAD_MS = 2 * 60 * 1000; // schedule at least 2 minutes ahead
 const MAX_LEAD_MS = 75 * 24 * 60 * 60 * 1000; // and at most 75 days ahead
+
+/** Step 1 of an upload: a one-time ticket so the browser can send the photo straight to storage. */
+export async function startUpload(
+  contentType: string,
+  size: number,
+): Promise<{ ok: true; path: string; signedUrl: string } | { ok: false; message: string }> {
+  const { org } = await requireWorkspace();
+  if (!ACCEPTED_IMAGES.includes(contentType))
+    return { ok: false, message: "Use a JPG, PNG or WebP photo. Videos are coming soon." };
+  if (size > MAX_UPLOAD_BYTES) return { ok: false, message: "That photo is over 50 MB. Choose a smaller one." };
+  try {
+    return { ok: true, ...(await createUploadTicket(org.id, contentType)) };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Couldn't start the upload." };
+  }
+}
 
 export async function savePost(_prev: ComposeState, formData: FormData): Promise<ComposeState> {
   const { user, org } = await requireWorkspace();
 
   const when = String(formData.get("when") || "now");
   const accountIds = formData.getAll("accounts").map(String).filter(Boolean);
-  const photo = formData.get("photo");
+  const uploadPath = String(formData.get("upload_path") || "");
+  const fit: FitMode = formData.get("fit") === "fit" ? "fit" : "crop";
   const hashtags = String(formData.get("hashtags") || "")
     .split(/[\s,]+/)
     .filter(Boolean)
@@ -30,8 +56,9 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (hashtags.length) caption = `${caption}\n\n${hashtags.join(" ")}`.trim();
 
   if (accountIds.length === 0) return { status: "error", message: "Choose at least one account to post to." };
-  if (!(photo instanceof File) || photo.size === 0) return { status: "error", message: "Add a photo. Instagram posts need one." };
-  if (caption.length > 2200) return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
+  if (!uploadPath) return { status: "error", message: "Add a photo. Instagram posts need one." };
+  if (caption.length > 2200)
+    return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
   if (hashtags.length > 30) return { status: "error", message: "Instagram allows at most 30 hashtags." };
 
   let scheduledAt: Date | null = null;
@@ -39,7 +66,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     scheduledAt = zonedTimeToUtc(String(formData.get("scheduled_at") || ""), org.timezone);
     if (!scheduledAt) return { status: "error", message: "Pick a date and time for the post." };
     const lead = scheduledAt.getTime() - Date.now();
-    if (lead < MIN_LEAD_MS) return { status: "error", message: "Pick a time at least 2 minutes from now, or choose Post now." };
+    if (lead < MIN_LEAD_MS)
+      return { status: "error", message: "Pick a time at least 2 minutes from now, or choose Post now." };
     if (lead > MAX_LEAD_MS) return { status: "error", message: "You can schedule up to 75 days ahead." };
   }
 
@@ -58,8 +86,10 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   let prepared;
   let stored;
   try {
-    prepared = await prepareForInstagram(photo);
+    const original = await downloadOriginal(org.id, uploadPath);
+    prepared = await prepareForInstagram(original, fit);
     stored = await storePublicJpeg(org.id, prepared.buffer);
+    await deleteOriginal(uploadPath);
   } catch (err) {
     return { status: "error", message: err instanceof Error ? err.message : "Couldn't process that photo." };
   }
@@ -96,8 +126,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (varErr) return { status: "error", message: varErr.message };
 
   if (scheduledAt) {
-    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), cropped: prepared.cropped };
+    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted: prepared.adjusted };
   }
   const results = await publishPost(post.id);
-  return { status: "published", results, cropped: prepared.cropped };
+  return { status: "published", results, adjusted: prepared.adjusted };
 }

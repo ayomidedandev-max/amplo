@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getFavorites } from "@/lib/favorites";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { ComposeForm } from "./compose-form";
@@ -8,8 +9,9 @@ export const metadata = { title: "New post · Stack" };
 export const maxDuration = 60;
 
 export default async function Compose() {
-  const { org } = await requireWorkspace();
+  const { user, org } = await requireWorkspace();
   const supabase = await createClient();
+  const favorites = await getFavorites(user.id, org.id, org.timezone);
   const { data: accounts } = await supabase
     .from("social_account_summaries")
     .select("id, username")
@@ -36,6 +38,7 @@ export default async function Compose() {
       accounts={accounts as { id: string; username: string }[]}
       timeZone={org.timezone}
       minLocal={localNow(org.timezone)}
+      favorites={favorites}
     />
   );
 }

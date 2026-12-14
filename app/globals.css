@@ -258,3 +258,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
   .picker-group.quick { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .picker-group.quick .chip { flex: none; }
 }
+
+/* Upload & photo fit */
+.upload-bar { display: block; height: 6px; border-radius: 3px; background: var(--border); margin-top: 6px; overflow: hidden; }
+.upload-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.fit-choice legend { font-weight: 400; font-size: 14px; color: var(--muted); }
+.ig-frame { position: relative; width: 100%; overflow: hidden; background: var(--placeholder); }
+.ig-img, .ig-blur { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ig-blur { object-fit: cover; filter: blur(18px) brightness(0.85); transform: scale(1.15); }
