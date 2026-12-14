@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { savePost, type ComposeState } from "./actions";
+import { SchedulePicker } from "./schedule-picker";
 
 type Account = { id: string; username: string };
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -216,12 +217,7 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
               Schedule
             </label>
           </fieldset>
-          {when === "later" && (
-            <label className="field">
-              Date and time <span className="hint">Your workspace&apos;s time zone: {timeZone}</span>
-              <input name="scheduled_at" type="datetime-local" min={minLocal} required />
-            </label>
-          )}
+          {when === "later" && <SchedulePicker nowLocal={minLocal} timeZone={timeZone} />}
 
           {state.status === "error" && <p className="notice error">{state.message}</p>}
         </section>
