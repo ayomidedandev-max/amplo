@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { SidebarNav, TabBar } from "@/components/nav";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -22,7 +23,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </span>
         </Link>
         <Link href="/compose" className="button new-post">
-          + New post
+          <Plus aria-hidden="true" />
+          New post
         </Link>
         <SidebarNav />
         <div className="sidebar-foot">

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { savePost, type ComposeState } from "./actions";
 
@@ -66,6 +67,7 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
           {state.cropped && <p className="hint">The photo was cropped slightly to fit Instagram&apos;s shape rules.</p>}
           <div className="row-start">
             <a href="/compose" className="button">
+              <Plus aria-hidden="true" />
               Write another post
             </a>
             <Link href="/home" className="button secondary">
@@ -81,7 +83,7 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
     <form action={action} className="page compose-page">
       <div className="page-head">
         <h1>New post</h1>
-        <Link href="/home" className="muted desktop-only">
+        <Link href="/home" className="button ghost desktop-only">
           Cancel
         </Link>
       </div>
@@ -141,6 +143,7 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
                 </>
               ) : (
                 <>
+                  <ImagePlus aria-hidden="true" />
                   <b style={{ color: "var(--text)" }}>Choose a photo</b>
                   <span>From your computer, or your gallery or camera on a phone</span>
                   <span className="hint">JPG, PNG or WebP, up to 4 MB</span>
@@ -174,7 +177,7 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
                   <span key={t} className="tag">
                     {t}
                     <button type="button" aria-label={`Remove ${t}`} onClick={() => setTags((x) => x.filter((y) => y !== t))}>
-                      ×
+                      <X aria-hidden="true" />
                     </button>
                   </span>
                 ))}
@@ -204,10 +207,12 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
             <legend>When</legend>
             <label className="choice">
               <input type="radio" name="when" value="now" checked={when === "now"} onChange={() => setWhen("now")} />
+              <Zap aria-hidden="true" />
               Post now
             </label>
             <label className="choice">
               <input type="radio" name="when" value="later" checked={when === "later"} onChange={() => setWhen("later")} />
+              <Clock aria-hidden="true" />
               Schedule
             </label>
           </fieldset>
@@ -254,9 +259,11 @@ export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Accoun
 
       <div className="action-bar sticky">
         <button type="button" className="secondary mobile-preview-toggle" onClick={() => setShowPreview((v) => !v)}>
+          {showPreview ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
           {showPreview ? "Hide preview" : "Preview"}
         </button>
         <button type="submit" className="grow" disabled={pending || tooBig || over || selected.length === 0}>
+        {when === "now" ? <Send aria-hidden="true" /> : <Clock aria-hidden="true" />}
           {pending ? (when === "now" ? "Publishing… (up to a minute)" : "Scheduling…") : when === "now" ? "Post now" : "Schedule post"}
         </button>
       </div>

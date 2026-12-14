@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Link2 } from "lucide-react";
 import { OnboardShell } from "@/components/onboard-shell";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -38,6 +39,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
         </ul>
       </div>
       <a className="button block" href="/api/auth/meta/login">
+        <Link2 aria-hidden="true" />
         Connect Instagram
       </a>
       <div className="stack-sm">

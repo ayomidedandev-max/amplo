@@ -1,3 +1,4 @@
+import { LogOut, Plus, Unplug } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { disconnectAccount } from "./actions";
@@ -31,6 +32,7 @@ export default async function Settings() {
         <div className="card-head">
           <h2>Connected accounts</h2>
           <a href="/onboarding/connect" className="button secondary small">
+            <Plus aria-hidden="true" />
             Connect Instagram
           </a>
         </div>
@@ -50,7 +52,8 @@ export default async function Settings() {
                 {org.role === "admin" && a.status === "connected" && (
                   <form action={disconnectAccount}>
                     <input type="hidden" name="account_id" value={a.id} />
-                    <button type="submit" className="link-button" style={{ color: "var(--bad)" }}>
+                    <button type="submit" className="danger small">
+                      <Unplug aria-hidden="true" />
                       Disconnect
                     </button>
                   </form>
@@ -83,6 +86,7 @@ export default async function Settings() {
         </p>
         <form action="/auth/signout" method="post">
           <button className="secondary small" type="submit">
+            <LogOut aria-hidden="true" />
             Sign out
           </button>
         </form>

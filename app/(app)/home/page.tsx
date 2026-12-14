@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarPlus, ExternalLink, Link2, Plus, RotateCcw, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
@@ -100,6 +101,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                 );
               })}
               <Link href="/compose" className="button small secondary" style={{ justifySelf: "start" }}>
+                <RotateCcw aria-hidden="true" />
                 Write it again
               </Link>
             </section>
@@ -118,6 +120,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         </div>
         {hasAccounts && (
           <Link href="/compose" className="button desktop-only">
+            <Plus aria-hidden="true" />
             New post
           </Link>
         )}
@@ -136,6 +139,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             </div>
           </div>
           <Link href="/onboarding/connect" className="button">
+            <Link2 aria-hidden="true" />
             Connect Instagram
           </Link>
         </section>
@@ -147,7 +151,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             <div className="card-head">
               <h2>Coming up</h2>
               {hasAccounts && (
-                <Link href="/compose" className="small">
+                <Link href="/compose" className="button secondary small">
+                  <CalendarPlus aria-hidden="true" />
                   Schedule a post
                 </Link>
               )}
@@ -177,7 +182,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           <span>{handles(p)}</span>
                           <form action={cancelScheduledPost}>
                             <input type="hidden" name="post_id" value={p.id} />
-                            <button type="submit" className="link-button">
+                            <button type="submit" className="secondary small" aria-label="Cancel this scheduled post">
+                              <X aria-hidden="true" />
                               Cancel
                             </button>
                           </form>
@@ -222,7 +228,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
                           <span>{handles(p)}</span>
                           {link && (
-                            <a href={link} target="_blank" rel="noreferrer">
+                            <a href={link} target="_blank" rel="noreferrer" className="button secondary small">
+                              <ExternalLink aria-hidden="true" />
                               View on Instagram
                             </a>
                           )}
@@ -241,7 +248,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
           <section className="card">
             <div className="card-head">
               <h2>Accounts</h2>
-              <Link href="/settings" className="small">
+              <Link href="/settings" className="button ghost small">
                 Manage
               </Link>
             </div>

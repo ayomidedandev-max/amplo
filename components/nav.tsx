@@ -2,29 +2,30 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { CalendarDays, House, Images, PartyPopper, Plus, Settings, type LucideIcon } from "lucide-react";
 
-const LINKS = [
-  { href: "/home", label: "Home" },
-  { href: "/calendar", label: "Calendar", soon: true },
-  { href: "/events", label: "Events", soon: true },
-  { href: "/library", label: "Library", soon: true },
-  { href: "/settings", label: "Settings" },
+const LINKS: { href: string; label: string; icon: LucideIcon; soon?: boolean }[] = [
+  { href: "/home", label: "Home", icon: House },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays, soon: true },
+  { href: "/events", label: "Events", icon: PartyPopper, soon: true },
+  { href: "/library", label: "Library", icon: Images, soon: true },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function SidebarNav() {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="stack-sm" style={{ gap: 4 }}>
-      {LINKS.map((l) =>
-        l.soon ? (
-          <span key={l.href} className="nav-link soon" aria-disabled="true">
-            <span className="icon" aria-hidden="true" />
-            {l.label}
+      {LINKS.map(({ href, label, icon: Icon, soon }) =>
+        soon ? (
+          <span key={href} className="nav-link soon" aria-disabled="true">
+            <Icon aria-hidden="true" />
+            {label}
           </span>
         ) : (
-          <Link key={l.href} href={l.href} className={`nav-link${path.startsWith(l.href) ? " active" : ""}`}>
-            <span className="icon" aria-hidden="true" />
-            {l.label}
+          <Link key={href} href={href} className={`nav-link${path.startsWith(href) ? " active" : ""}`}>
+            <Icon aria-hidden="true" />
+            {label}
           </Link>
         ),
       )}
@@ -34,19 +35,19 @@ export function SidebarNav() {
 
 export function TabBar() {
   const path = usePathname();
-  const tab = (href: string, label: string) => (
+  const tab = (href: string, label: string, Icon: LucideIcon) => (
     <Link href={href} className={`tab${path.startsWith(href) ? " active" : ""}`}>
-      <span className="icon" aria-hidden="true" />
+      <Icon aria-hidden="true" />
       {label}
     </Link>
   );
   return (
     <nav className="tabbar" aria-label="Main">
-      {tab("/home", "Home")}
+      {tab("/home", "Home", House)}
       <Link href="/compose" className="tab-plus" aria-label="New post">
-        +
+        <Plus aria-hidden="true" />
       </Link>
-      {tab("/settings", "Settings")}
+      {tab("/settings", "Settings", Settings)}
     </nav>
   );
 }
