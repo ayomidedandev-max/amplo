@@ -1,69 +1,82 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+// Publishing can take up to a minute while Instagram processes the image.
+export const maxDuration = 60;
 
-export default function Home() {
+import { Suspense } from "react";
+import { missingEnv } from "@/lib/config";
+import { getSession } from "@/lib/session";
+import { PublishForm } from "./publish-form";
+
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
+    <main>
+      <h1>Stack</h1>
+      <p className="sub">Proof of concept: connect Instagram and publish a post from our own app.</p>
+      <Suspense fallback={<p className="sub">Loading…</p>}>
+        <HomeContent searchParams={searchParams} />
+      </Suspense>
+      <footer>
+        <a href="/privacy">Privacy policy</a> · <a href="/data-deletion">Data deletion</a>
+      </footer>
+    </main>
+  );
+}
+
+async function HomeContent({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  const params = await searchParams;
+  const error = typeof params.error === "string" ? params.error : null;
+  const justConnected = params.connected === "1";
+
+  const missing = missingEnv();
+  const session = missing.length === 0 ? await getSession() : null;
+
+  return (
+    <>
+      {error && <p className="notice error">{error}</p>}
+      {justConnected && <p className="notice success">Instagram connected.</p>}
+
+      {missing.length > 0 ? (
+        <section className="card">
+          <h2>Setup needed</h2>
+          <p>Add these environment variables in Vercel, then redeploy:</p>
+          <ul className="checklist">
+            {missing.map((m) => (
+              <li key={m}>
+                <code>{m}</code>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : !session ? (
+        <section className="card">
+          <h2>1. Connect Instagram</h2>
+          <p>Log in with Instagram or Facebook and allow Stack to publish to your professional account.</p>
+          <a className="button" href="/api/auth/meta/login">
+            Connect Instagram
           </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        </section>
+      ) : (
+        <>
+          <section className="card">
+            <div className="row">
+              <div>
+                <h2>Connected</h2>
+                <p style={{ margin: 0 }}>{session.accounts.map((a) => "@" + a.username).join(", ") || "No accounts"}</p>
+              </div>
+              <form action="/api/auth/logout" method="post">
+                <button className="secondary" type="submit">
+                  Disconnect
+                </button>
+              </form>
+            </div>
+          </section>
+          {session.accounts.length > 0 && (
+            <section className="card">
+              <h2>2. Publish a test post</h2>
+              <PublishForm accounts={session.accounts} />
+            </section>
+          )}
+        </>
+      )}
+    </>
   );
 }
