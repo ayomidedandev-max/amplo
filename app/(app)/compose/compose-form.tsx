@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
-import { savePost, startUpload, type ComposeState } from "./actions";
+import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
 type Account = { id: string; username: string };
@@ -12,7 +12,9 @@ const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const MIN_RATIO = 0.8; // Instagram's tallest allowed shape (4:5)
 const MAX_RATIO = 1.91; // and widest (1.91:1)
 
-type Photo = { url: string; name: string; size: number; ratio: number | null };
+const MAX_PHOTOS = 10;
+
+type Photo = { id: string; url: string; name: string; size: number; ratio: number | null; upload: Upload };
 type Upload =
   | { state: "idle" }
   | { state: "uploading"; progress: number }
@@ -50,46 +52,78 @@ export function ComposeForm({
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState("");
-  const [photo, setPhoto] = useState<Photo | null>(null);
-  const [upload, setUpload] = useState<Upload>({ state: "idle" });
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [fit, setFit] = useState<"crop" | "fit">("crop");
+  const [slide, setSlide] = useState(0);
   const [when, setWhen] = useState<"now" | "later">("now");
   const [showPreview, setShowPreview] = useState(false);
 
   const fullCaption = useMemo(() => [caption.trim(), tags.join(" ")].filter(Boolean).join("\n\n"), [caption, tags]);
-  const outOfRange = !!photo?.ratio && (photo.ratio < MIN_RATIO || photo.ratio > MAX_RATIO);
-  // What Instagram will actually show: natural shape if allowed, otherwise the nearest allowed shape.
-  const previewRatio = photo?.ratio ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, photo.ratio)) : 0.8;
-  const uploading = upload.state === "uploading";
+  const first = photos[0];
+  // The first photo sets the shape for the whole post (Instagram crops carousels to it).
+  const outOfRange = !!first?.ratio && (first.ratio < MIN_RATIO || first.ratio > MAX_RATIO);
+  const previewRatio = first?.ratio ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, first.ratio)) : 0.8;
+  const uploading = photos.some((p) => p.upload.state === "uploading");
+  const allUploaded = photos.length > 0 && photos.every((p) => p.upload.state === "done");
+  const current = photos[Math.min(slide, Math.max(0, photos.length - 1))];
 
-  const choosePhoto = async (f: File | undefined) => {
-    if (!f) return;
-    if (!ACCEPTED.includes(f.type)) {
-      setUpload({ state: "error", message: "Use a JPG, PNG or WebP photo. Videos are coming soon." });
-      return;
-    }
-    if (f.size > MAX_BYTES) {
-      setUpload({ state: "error", message: "That photo is over 50 MB. Choose a smaller one." });
-      return;
-    }
-    const url = URL.createObjectURL(f);
-    setPhoto({ url, name: f.name, size: f.size, ratio: null });
-    const img = new Image();
-    img.onload = () =>
-      setPhoto((p) => (p && p.url === url ? { ...p, ratio: img.naturalWidth / img.naturalHeight } : p));
-    img.src = url;
-    setUpload({ state: "uploading", progress: 0 });
+  const update = (id: string, patch: Partial<Photo>) =>
+    setPhotos((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+
+  const uploadOne = async (photo: Photo, f: File) => {
     const ticket = await startUpload(f.type, f.size);
-    if (!ticket.ok) {
-      setUpload({ state: "error", message: ticket.message });
-      return;
-    }
+    if (!ticket.ok) return update(photo.id, { upload: { state: "error", message: ticket.message } });
     try {
-      await putWithProgress(ticket.signedUrl, f, (progress) => setUpload({ state: "uploading", progress }));
-      setUpload({ state: "done", path: ticket.path });
+      await putWithProgress(ticket.signedUrl, f, (progress) =>
+        update(photo.id, { upload: { state: "uploading", progress } }),
+      );
+      update(photo.id, { upload: { state: "done", path: ticket.path } });
     } catch (err) {
-      setUpload({ state: "error", message: err instanceof Error ? err.message : "Upload failed." });
+      update(photo.id, { upload: { state: "error", message: err instanceof Error ? err.message : "Upload failed." } });
     }
+  };
+
+  const addPhotos = (files: FileList | null) => {
+    setPickError(null);
+    if (!files || files.length === 0) return;
+    const room = MAX_PHOTOS - photos.length;
+    const chosen = Array.from(files);
+    if (chosen.length > room)
+      setPickError(`Instagram allows up to ${MAX_PHOTOS} photos per post, so only the first ${room} were added.`);
+    const added: { photo: Photo; file: File }[] = [];
+    for (const f of chosen.slice(0, Math.max(0, room))) {
+      if (!ACCEPTED.includes(f.type)) {
+        setPickError(`${f.name}: use a JPG, PNG or WebP photo. Videos are coming soon.`);
+        continue;
+      }
+      if (f.size > MAX_BYTES) {
+        setPickError(`${f.name} is over 50 MB. Choose a smaller photo.`);
+        continue;
+      }
+      const url = URL.createObjectURL(f);
+      const photo: Photo = {
+        id: crypto.randomUUID(),
+        url,
+        name: f.name,
+        size: f.size,
+        ratio: null,
+        upload: { state: "uploading", progress: 0 },
+      };
+      const img = new Image();
+      img.onload = () => update(photo.id, { ratio: img.naturalWidth / img.naturalHeight });
+      img.src = url;
+      added.push({ photo, file: f });
+    }
+    setPhotos((list) => [...list, ...added.map((a) => a.photo)]);
+    for (const a of added) void uploadOne(a.photo, a.file);
+  };
+
+  const removePhoto = (photo: Photo) => {
+    setPhotos((list) => list.filter((p) => p.id !== photo.id));
+    setSlide(0);
+    URL.revokeObjectURL(photo.url);
+    if (photo.upload.state === "done") void discardUpload(photo.upload.path);
   };
   const over = fullCaption.length > 2200;
   const previewAccount = accounts.find((a) => selected.includes(a.id)) ?? accounts[0];
@@ -190,50 +224,90 @@ export function ComposeForm({
           </fieldset>
 
           <div className="field">
-            Photo
-            <label className={`dropzone${photo ? " has-photo" : ""}`}>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                aria-label="Choose a photo"
-                onChange={(e) => choosePhoto(e.target.files?.[0])}
-              />
-              {photo ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.url} alt="" />
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <b style={{ color: "var(--text)", overflowWrap: "anywhere" }}>{photo.name}</b>
-                    <span className="hint" style={{ display: "block" }}>
-                      {upload.state === "uploading"
-                        ? `Uploading… ${upload.progress}%`
-                        : upload.state === "done"
-                          ? `Uploaded · ${photo.size < 1048576 ? `${Math.max(1, Math.round(photo.size / 1024))} KB` : `${(photo.size / 1048576).toFixed(1)} MB`} · tap to change`
-                          : "Tap to change"}
-                    </span>
-                    {upload.state === "uploading" && (
-                      <span className="upload-bar" aria-hidden="true">
-                        <span style={{ width: `${upload.progress}%` }} />
+            <span className="row">
+              Photos
+              <span className="hint">
+                {photos.length > 0
+                  ? `${photos.length} of ${MAX_PHOTOS}`
+                  : `Up to ${MAX_PHOTOS} · a carousel if more than one`}
+              </span>
+            </span>
+            {photos.length === 0 ? (
+              <label className="dropzone">
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Choose photos"
+                  onChange={(e) => {
+                    addPhotos(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <ImagePlus aria-hidden="true" />
+                <b style={{ color: "var(--text)" }}>Choose photos</b>
+                <span>From your computer, or your gallery or camera on a phone</span>
+                <span className="hint">JPG, PNG or WebP, up to 50 MB each</span>
+              </label>
+            ) : (
+              <div className="photo-grid">
+                {photos.map((p, i) => (
+                  <div key={p.id} className={`photo-tile${p.upload.state === "error" ? " failed" : ""}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.url} alt={`Photo ${i + 1}: ${p.name}`} onClick={() => setSlide(i)} />
+                    {i === 0 && photos.length > 1 && <span className="tile-badge">Cover</span>}
+                    <button
+                      type="button"
+                      className="tile-remove"
+                      aria-label={`Remove ${p.name}`}
+                      onClick={() => removePhoto(p)}
+                    >
+                      <X aria-hidden="true" />
+                    </button>
+                    {p.upload.state === "uploading" && (
+                      <span className="tile-progress" aria-label={`Uploading ${p.upload.progress}%`}>
+                        <span style={{ width: `${p.upload.progress}%` }} />
                       </span>
                     )}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <ImagePlus aria-hidden="true" />
-                  <b style={{ color: "var(--text)" }}>Choose a photo</b>
-                  <span>From your computer, or your gallery or camera on a phone</span>
-                  <span className="hint">JPG, PNG or WebP, up to 50 MB</span>
-                </>
-              )}
-            </label>
-            <input type="hidden" name="upload_path" value={upload.state === "done" ? upload.path : ""} />
-            {upload.state === "error" && <p className="notice error">{upload.message}</p>}
+                  </div>
+                ))}
+                {photos.length < MAX_PHOTOS && (
+                  <label className="photo-tile add">
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      aria-label="Add more photos"
+                      onChange={(e) => {
+                        addPhotos(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                    <Plus aria-hidden="true" />
+                    <span>Add</span>
+                  </label>
+                )}
+              </div>
+            )}
+            {photos.map((p) =>
+              p.upload.state === "done" ? (
+                <input key={p.id} type="hidden" name="upload_path" value={p.upload.path} />
+              ) : null,
+            )}
+            {photos.some((p) => p.upload.state === "error") && (
+              <p className="notice error">Some photos didn&apos;t upload. Remove them with the ✕ and try again.</p>
+            )}
+            {pickError && <p className="notice error">{pickError}</p>}
+            {photos.length > 1 && (
+              <p className="hint">
+                The first photo is the cover, and the others take its shape (Instagram&apos;s rule).
+              </p>
+            )}
             {outOfRange && (
               <fieldset className="radio-row fit-choice">
                 <legend>
-                  This photo is {photo!.ratio! < MIN_RATIO ? "taller" : "wider"} than Instagram allows. How should it
-                  fit?
+                  {photos.length > 1 ? "The first photo" : "This photo"} is{" "}
+                  {first!.ratio! < MIN_RATIO ? "taller" : "wider"} than Instagram allows. How should it fit?
                 </legend>
                 <label className="choice">
                   <input
@@ -248,6 +322,20 @@ export function ComposeForm({
                 <label className="choice">
                   <input type="radio" name="fit" value="fit" checked={fit === "fit"} onChange={() => setFit("fit")} />
                   Keep whole photo
+                </label>
+              </fieldset>
+            )}
+            {photos.length > 1 && !outOfRange && <input type="hidden" name="fit" value={fit} />}
+            {photos.length > 1 && !outOfRange && (
+              <fieldset className="radio-row fit-choice">
+                <legend>If another photo is a different shape:</legend>
+                <label className="choice">
+                  <input type="radio" name="fit_ui" checked={fit === "crop"} onChange={() => setFit("crop")} />
+                  Crop it
+                </label>
+                <label className="choice">
+                  <input type="radio" name="fit_ui" checked={fit === "fit"} onChange={() => setFit("fit")} />
+                  Keep it whole
                 </label>
               </fieldset>
             )}
@@ -343,22 +431,55 @@ export function ComposeForm({
               </span>
               {previewAccount?.username}
             </div>
-            {photo ? (
+            {current ? (
               <div className="ig-frame" style={{ aspectRatio: String(previewRatio) }}>
-                {outOfRange && fit === "fit" && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className="ig-blur" src={photo.url} alt="" aria-hidden="true" />
-                )}
+                {(current === first ? outOfRange : Math.abs((current.ratio ?? previewRatio) - previewRatio) > 0.01) &&
+                  fit === "fit" && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="ig-blur" src={current.url} alt="" aria-hidden="true" />
+                  )}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   className="ig-img"
-                  src={photo.url}
+                  src={current.url}
                   alt="Your photo"
-                  style={{ objectFit: outOfRange && fit === "fit" ? "contain" : "cover" }}
+                  style={{ objectFit: fit === "fit" ? "contain" : "cover" }}
                 />
+                {photos.length > 1 && (
+                  <>
+                    <span className="ig-count">
+                      {photos.indexOf(current) + 1}/{photos.length}
+                    </span>
+                    <button
+                      type="button"
+                      className="ig-nav prev"
+                      aria-label="Previous photo"
+                      disabled={photos.indexOf(current) === 0}
+                      onClick={() => setSlide(photos.indexOf(current) - 1)}
+                    >
+                      <ChevronLeft aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="ig-nav next"
+                      aria-label="Next photo"
+                      disabled={photos.indexOf(current) === photos.length - 1}
+                      onClick={() => setSlide(photos.indexOf(current) + 1)}
+                    >
+                      <ChevronRight aria-hidden="true" />
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
-              <div className="ig-empty">Your photo appears here</div>
+              <div className="ig-empty">Your photos appear here</div>
+            )}
+            {photos.length > 1 && (
+              <div className="ig-dots" aria-hidden="true">
+                {photos.map((p) => (
+                  <span key={p.id} className={p === current ? "on" : ""} />
+                ))}
+              </div>
             )}
             <p className="ig-caption">
               {fullCaption ? (
@@ -381,7 +502,7 @@ export function ComposeForm({
         <button
           type="submit"
           className="grow"
-          disabled={pending || uploading || upload.state !== "done" || over || selected.length === 0}
+          disabled={pending || uploading || !allUploaded || over || selected.length === 0}
         >
           {pending
             ? when === "now"

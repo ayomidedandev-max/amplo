@@ -41,12 +41,18 @@ export async function startUpload(
   }
 }
 
+/** Removes a photo the person uploaded but then took out of the post. */
+export async function discardUpload(path: string) {
+  const { org } = await requireWorkspace();
+  if (path.startsWith(`originals/${org.id}/`) && !path.includes("..")) await deleteOriginal(path);
+}
+
 export async function savePost(_prev: ComposeState, formData: FormData): Promise<ComposeState> {
   const { user, org } = await requireWorkspace();
 
   const when = String(formData.get("when") || "now");
   const accountIds = formData.getAll("accounts").map(String).filter(Boolean);
-  const uploadPath = String(formData.get("upload_path") || "");
+  const uploadPaths = formData.getAll("upload_path").map(String).filter(Boolean);
   const fit: FitMode = formData.get("fit") === "fit" ? "fit" : "crop";
   const hashtags = String(formData.get("hashtags") || "")
     .split(/[\s,]+/)
@@ -56,7 +62,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (hashtags.length) caption = `${caption}\n\n${hashtags.join(" ")}`.trim();
 
   if (accountIds.length === 0) return { status: "error", message: "Choose at least one account to post to." };
-  if (!uploadPath) return { status: "error", message: "Add a photo. Instagram posts need one." };
+  if (uploadPaths.length === 0) return { status: "error", message: "Add a photo. Instagram posts need one." };
+  if (uploadPaths.length > 10) return { status: "error", message: "Instagram allows up to 10 photos per post." };
   if (caption.length > 2200)
     return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
   if (hashtags.length > 30) return { status: "error", message: "Instagram allows at most 30 hashtags." };
@@ -82,16 +89,23 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
   }
 
-  // 1. Prepare and store the photo now, so a scheduled post has everything it needs later.
-  let prepared;
-  let stored;
+  // 1. Prepare and store the photos now, so a scheduled post has everything it needs later.
+  //    In a carousel, every photo takes the first photo's final shape (Instagram's rule).
+  const stored: { path: string; publicUrl: string; width: number; height: number; bytes: number }[] = [];
+  let adjusted: FitMode | null = null;
   try {
-    const original = await downloadOriginal(org.id, uploadPath);
-    prepared = await prepareForInstagram(original, fit);
-    stored = await storePublicJpeg(org.id, prepared.buffer);
-    await deleteOriginal(uploadPath);
+    let targetRatio: number | undefined;
+    for (const uploadPath of uploadPaths) {
+      const original = await downloadOriginal(org.id, uploadPath);
+      const prepared = await prepareForInstagram(original, fit, targetRatio);
+      targetRatio ??= prepared.ratio;
+      adjusted ??= prepared.adjusted;
+      const saved = await storePublicJpeg(org.id, prepared.buffer);
+      stored.push({ ...saved, width: prepared.width, height: prepared.height, bytes: prepared.buffer.length });
+      await deleteOriginal(uploadPath);
+    }
   } catch (err) {
-    return { status: "error", message: err instanceof Error ? err.message : "Couldn't process that photo." };
+    return { status: "error", message: err instanceof Error ? err.message : "Couldn't process those photos." };
   }
 
   // 2. Record the post as the signed-in person (RLS checks they belong to this workspace).
@@ -109,25 +123,28 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     .single();
   if (postErr || !post) return { status: "error", message: postErr?.message ?? "Couldn't save the post." };
 
-  await admin.from("media").insert({
-    organization_id: org.id,
-    post_id: post.id,
-    storage_path: stored.path,
-    public_url: stored.publicUrl,
-    mime_type: "image/jpeg",
-    width: prepared.width,
-    height: prepared.height,
-    bytes: prepared.buffer.length,
-    created_by: user.id,
-  });
+  await admin.from("media").insert(
+    stored.map((m, position) => ({
+      organization_id: org.id,
+      post_id: post.id,
+      storage_path: m.path,
+      public_url: m.publicUrl,
+      mime_type: "image/jpeg",
+      width: m.width,
+      height: m.height,
+      bytes: m.bytes,
+      position,
+      created_by: user.id,
+    })),
+  );
   const { error: varErr } = await admin
     .from("post_variants")
     .insert(accounts.map((a) => ({ post_id: post.id, social_account_id: a.id, status: "pending" })));
   if (varErr) return { status: "error", message: varErr.message };
 
   if (scheduledAt) {
-    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted: prepared.adjusted };
+    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted };
   }
   const results = await publishPost(post.id);
-  return { status: "published", results, adjusted: prepared.adjusted };
+  return { status: "published", results, adjusted };
 }

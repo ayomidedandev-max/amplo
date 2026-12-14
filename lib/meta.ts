@@ -83,45 +83,29 @@ export async function getInstagramAccounts(accessToken: string): Promise<Instagr
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Publishes a single image post. Instagram needs three steps:
- * 1. create a media container from a public JPEG URL,
- * 2. wait until the container is FINISHED,
- * 3. publish the container.
- */
-export async function publishImage(opts: {
-  accessToken: string;
-  igUserId: string;
-  imageUrl: string;
-  caption: string;
-}): Promise<{ mediaId: string; permalink: string | null }> {
-  const { accessToken, igUserId, imageUrl, caption } = opts;
-
-  const container = await graphPost<{ id: string }>(`${igUserId}/media`, {
-    image_url: imageUrl,
-    caption,
-    access_token: accessToken,
-  });
-
-  // Images are usually ready within seconds; give up after ~40s.
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const status = await graphGet<{ status_code?: string }>(container.id, {
+/** Waits until Instagram has finished processing a container (images usually take seconds). */
+async function waitUntilReady(containerId: string, accessToken: string, timeoutMs = 40000) {
+  const started = Date.now();
+  for (;;) {
+    const status = await graphGet<{ status_code?: string }>(containerId, {
       fields: "status_code",
       access_token: accessToken,
     });
-    if (status.status_code === "FINISHED") break;
+    if (status.status_code === "FINISHED") return;
     if (status.status_code === "ERROR" || status.status_code === "EXPIRED") {
-      throw new MetaError(`Instagram could not process the image (status ${status.status_code}).`, status);
+      throw new MetaError(`Instagram could not process the media (status ${status.status_code}).`, status);
     }
-    if (attempt === 19) throw new MetaError("Instagram took too long to process the image. Try again.");
+    if (Date.now() - started > timeoutMs)
+      throw new MetaError("Instagram took too long to process the media. Try again.");
     await sleep(2000);
   }
+}
 
+async function publishContainer(igUserId: string, containerId: string, accessToken: string) {
   const published = await graphPost<{ id: string }>(`${igUserId}/media_publish`, {
-    creation_id: container.id,
+    creation_id: containerId,
     access_token: accessToken,
   });
-
   let permalink: string | null = null;
   try {
     const media = await graphGet<{ permalink?: string }>(published.id, {
@@ -132,6 +116,51 @@ export async function publishImage(opts: {
   } catch {
     // The post is live even if we can't fetch its link.
   }
-
   return { mediaId: published.id, permalink };
+}
+
+/** Publishes a single image post: create container → wait → publish. */
+export async function publishImage(opts: {
+  accessToken: string;
+  igUserId: string;
+  imageUrl: string;
+  caption: string;
+}): Promise<{ mediaId: string; permalink: string | null }> {
+  const { accessToken, igUserId, imageUrl, caption } = opts;
+  const container = await graphPost<{ id: string }>(`${igUserId}/media`, {
+    image_url: imageUrl,
+    caption,
+    access_token: accessToken,
+  });
+  await waitUntilReady(container.id, accessToken);
+  return publishContainer(igUserId, container.id, accessToken);
+}
+
+/** Publishes a carousel (2–10 images): one container per image, one for the carousel, then publish. */
+export async function publishCarousel(opts: {
+  accessToken: string;
+  igUserId: string;
+  imageUrls: string[];
+  caption: string;
+}): Promise<{ mediaId: string; permalink: string | null }> {
+  const { accessToken, igUserId, imageUrls, caption } = opts;
+  if (imageUrls.length < 2 || imageUrls.length > 10) throw new MetaError("A carousel needs 2 to 10 photos.");
+  const children = await Promise.all(
+    imageUrls.map((url) =>
+      graphPost<{ id: string }>(`${igUserId}/media`, {
+        image_url: url,
+        is_carousel_item: "true",
+        access_token: accessToken,
+      }),
+    ),
+  );
+  await Promise.all(children.map((c) => waitUntilReady(c.id, accessToken)));
+  const carousel = await graphPost<{ id: string }>(`${igUserId}/media`, {
+    media_type: "CAROUSEL",
+    children: children.map((c) => c.id).join(","),
+    caption,
+    access_token: accessToken,
+  });
+  await waitUntilReady(carousel.id, accessToken);
+  return publishContainer(igUserId, carousel.id, accessToken);
 }

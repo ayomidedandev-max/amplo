@@ -2,7 +2,7 @@
 // Used both for "Post now" and by the scheduled-posting timer.
 import "server-only";
 import { decrypt } from "@/lib/crypto";
-import { MetaError, publishImage } from "@/lib/meta";
+import { MetaError, publishCarousel, publishImage } from "@/lib/meta";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type PublishResult = { username: string; ok: boolean; permalink?: string | null; error?: string };
@@ -16,9 +16,10 @@ export async function publishPost(postId: string): Promise<PublishResult[]> {
     .from("media")
     .select("public_url")
     .eq("post_id", postId)
+    .order("position")
     .order("created_at")
-    .limit(1)
-    .maybeSingle();
+    .limit(10);
+  const imageUrls = (media ?? []).map((m) => m.public_url as string);
 
   const { data: variants } = await admin
     .from("post_variants")
@@ -38,14 +39,17 @@ export async function publishPost(postId: string): Promise<PublishResult[]> {
     try {
       if (!account) throw new Error("This account is no longer connected.");
       if (account.status === "disconnected") throw new Error("Instagram is disconnected. Reconnect it, then retry.");
-      if (!media?.public_url) throw new Error("This post has no photo.");
+      if (imageUrls.length === 0) throw new Error("This post has no photo.");
       await admin.from("post_variants").update({ status: "publishing" }).eq("id", v.id);
-      const out = await publishImage({
+      const common = {
         accessToken: decrypt(account.access_token_encrypted),
         igUserId: account.external_id,
-        imageUrl: media.public_url,
         caption: v.caption ?? post.caption,
-      });
+      };
+      const out =
+        imageUrls.length > 1
+          ? await publishCarousel({ ...common, imageUrls })
+          : await publishImage({ ...common, imageUrl: imageUrls[0] });
       await admin
         .from("post_variants")
         .update({

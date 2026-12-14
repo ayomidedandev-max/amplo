@@ -16,7 +16,7 @@ type Post = {
   published_at: string | null;
   scheduled_at: string | null;
   post_variants: Variant[];
-  media: { public_url: string }[];
+  media: { public_url: string; position: number }[];
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -50,7 +50,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
   const select =
-    "id, caption, status, created_at, published_at, scheduled_at, post_variants(social_account_id, status, permalink, error), media(public_url)";
+    "id, caption, status, created_at, published_at, scheduled_at, post_variants(social_account_id, status, permalink, error), media(public_url, position)";
   const weekAgo = daysAgoIso(7);
 
   const [{ data: accounts }, { data: upcoming }, { data: recent }, { data: failed }] = await Promise.all([
@@ -78,6 +78,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   ]);
 
   const usernames = new Map((accounts ?? []).map((a) => [a.id as string, a.username as string]));
+  const cover = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0]?.public_url;
   const handles = (p: Post) => p.post_variants.map((v) => "@" + (usernames.get(v.social_account_id) ?? "account")).join(", ");
   const hasAccounts = (accounts?.length ?? 0) > 0;
   const name = (user.email ?? "").split("@")[0];
@@ -169,9 +170,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         <b>{day}</b>
                         <span className="muted">{time}</span>
                       </span>
-                      {p.media[0] ? (
+                      {cover(p) ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img className="thumb" src={p.media[0].public_url} alt="" />
+                        <img className="thumb" src={cover(p)} alt="" />
                       ) : (
                         <span className="thumb" />
                       )}
@@ -216,9 +217,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         <b>{day}</b>
                         <span className="muted">{time}</span>
                       </span>
-                      {p.media[0] ? (
+                      {cover(p) ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img className="thumb" src={p.media[0].public_url} alt="" />
+                        <img className="thumb" src={cover(p)} alt="" />
                       ) : (
                         <span className="thumb" />
                       )}
