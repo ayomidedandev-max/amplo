@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
+import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
+import { CarouselPreview } from "./carousel-preview";
+import { PhotoGrid } from "./photo-grid";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
 type Account = { id: string; username: string };
@@ -250,44 +252,33 @@ export function ComposeForm({
                 <span className="hint">JPG, PNG or WebP, up to 50 MB each</span>
               </label>
             ) : (
-              <div className="photo-grid">
-                {photos.map((p, i) => (
-                  <div key={p.id} className={`photo-tile${p.upload.state === "error" ? " failed" : ""}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={`Photo ${i + 1}: ${p.name}`} onClick={() => setSlide(i)} />
-                    {i === 0 && photos.length > 1 && <span className="tile-badge">Cover</span>}
-                    <button
-                      type="button"
-                      className="tile-remove"
-                      aria-label={`Remove ${p.name}`}
-                      onClick={() => removePhoto(p)}
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                    {p.upload.state === "uploading" && (
-                      <span className="tile-progress" aria-label={`Uploading ${p.upload.progress}%`}>
-                        <span style={{ width: `${p.upload.progress}%` }} />
-                      </span>
-                    )}
-                  </div>
-                ))}
-                {photos.length < MAX_PHOTOS && (
-                  <label className="photo-tile add">
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/jpeg,image/png,image/webp"
-                      aria-label="Add more photos"
-                      onChange={(e) => {
-                        addPhotos(e.target.files);
-                        e.target.value = "";
-                      }}
-                    />
-                    <Plus aria-hidden="true" />
-                    <span>Add</span>
-                  </label>
-                )}
-              </div>
+              <PhotoGrid
+                photos={photos}
+                onReorder={setPhotos}
+                onRemove={removePhoto}
+                onSelect={(i) => {
+                  setSlide(i);
+                  setShowPreview(true);
+                }}
+                addTile={
+                  photos.length < MAX_PHOTOS ? (
+                    <label className="photo-tile add">
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-label="Add more photos"
+                        onChange={(e) => {
+                          addPhotos(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                      <Plus aria-hidden="true" />
+                      <span>Add</span>
+                    </label>
+                  ) : null
+                }
+              />
             )}
             {photos.map((p) =>
               p.upload.state === "done" ? (
@@ -431,46 +422,8 @@ export function ComposeForm({
               </span>
               {previewAccount?.username}
             </div>
-            {current ? (
-              <div className="ig-frame" style={{ aspectRatio: String(previewRatio) }}>
-                {(current === first ? outOfRange : Math.abs((current.ratio ?? previewRatio) - previewRatio) > 0.01) &&
-                  fit === "fit" && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="ig-blur" src={current.url} alt="" aria-hidden="true" />
-                  )}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="ig-img"
-                  src={current.url}
-                  alt="Your photo"
-                  style={{ objectFit: fit === "fit" ? "contain" : "cover" }}
-                />
-                {photos.length > 1 && (
-                  <>
-                    <span className="ig-count">
-                      {photos.indexOf(current) + 1}/{photos.length}
-                    </span>
-                    <button
-                      type="button"
-                      className="ig-nav prev"
-                      aria-label="Previous photo"
-                      disabled={photos.indexOf(current) === 0}
-                      onClick={() => setSlide(photos.indexOf(current) - 1)}
-                    >
-                      <ChevronLeft aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="ig-nav next"
-                      aria-label="Next photo"
-                      disabled={photos.indexOf(current) === photos.length - 1}
-                      onClick={() => setSlide(photos.indexOf(current) + 1)}
-                    >
-                      <ChevronRight aria-hidden="true" />
-                    </button>
-                  </>
-                )}
-              </div>
+            {photos.length > 0 ? (
+              <CarouselPreview photos={photos} ratio={previewRatio} fit={fit} index={slide} onIndexChange={setSlide} />
             ) : (
               <div className="ig-empty">Your photos appear here</div>
             )}
