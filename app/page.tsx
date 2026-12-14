@@ -47,6 +47,10 @@ export default async function Landing() {
           ·{" "}
           <Link href="/data-deletion" className="muted">
             Data deletion
+          </Link>{" "}
+          ·{" "}
+          <Link href="/terms" className="muted">
+            Terms
           </Link>
         </p>
       </div>
