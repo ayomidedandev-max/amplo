@@ -310,7 +310,7 @@ details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary::after { content: "Show"; margin-left: auto; font-size: 14px; color: var(--accent); font-weight: 600; }
 details.fold[open] > summary::after { content: "Hide"; }
 details.fold[open] > summary { margin-bottom: 8px; }
-.menu { position: relative; margin-left: auto; }
+.menu { position: relative; margin-left: auto; flex: none; margin-top: -6px; margin-right: -6px; }
 .menu > summary { list-style: none; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); border: 1px solid transparent; }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu > summary:hover, .menu[open] > summary { background: var(--field); border-color: var(--border); color: var(--text); }

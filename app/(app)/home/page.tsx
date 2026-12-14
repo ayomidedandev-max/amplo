@@ -315,9 +315,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                             </a>
                           )}
                           {removedOnPlatform(p) && <PostAgainButton id={p.id} />}
-                          <PostMenu id={p.id} />
                         </div>
                       </div>
+                      <PostMenu id={p.id} />
                     </li>
                   );
                 })}
