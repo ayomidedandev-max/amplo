@@ -1,17 +1,33 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { publishNow, type ComposeState } from "./actions";
+import { savePost, type ComposeState } from "./actions";
 
 type Account = { id: string; username: string };
 
-export function ComposeForm({ accounts }: { accounts: Account[] }) {
-  const [state, action, pending] = useActionState<ComposeState, FormData>(publishNow, { status: "idle" });
+export function ComposeForm({ accounts, timeZone, minLocal }: { accounts: Account[]; timeZone: string; minLocal: string }) {
+  const [state, action, pending] = useActionState<ComposeState, FormData>(savePost, { status: "idle" });
+  const [when, setWhen] = useState<"now" | "later">("now");
   const [caption, setCaption] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [tooBig, setTooBig] = useState(false);
 
-  if (state.status === "done") {
+  if (state.status === "scheduled") {
+    return (
+      <div className="stack-form">
+        <p className="notice success">Scheduled for {state.when}. Stack will post it automatically.</p>
+        {state.cropped && <p className="hint">The photo was cropped slightly to fit Instagram&apos;s shape rules.</p>}
+        <div className="row">
+          <a href="/home">Back to Home</a>
+          <a className="button" href="/compose">
+            Write another post
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  if (state.status === "published") {
     const allOk = state.results.every((r) => r.ok);
     return (
       <div className="stack-form">
@@ -86,10 +102,27 @@ export function ComposeForm({ accounts }: { accounts: Account[] }) {
           <input name="hashtags" placeholder="#LSAUNILAG #FreshersWeek" />
         </label>
 
+        <fieldset className="when">
+          <legend>When</legend>
+          <label className="account-chip">
+            <input type="radio" name="when" value="now" checked={when === "now"} onChange={() => setWhen("now")} />
+            Post now
+          </label>
+          <label className="account-chip">
+            <input type="radio" name="when" value="later" checked={when === "later"} onChange={() => setWhen("later")} />
+            Schedule
+          </label>
+        </fieldset>
+        {when === "later" && (
+          <label>
+            Date and time <span className="hint">In your workspace&apos;s time zone ({timeZone})</span>
+            <input name="scheduled_at" type="datetime-local" min={minLocal} required />
+          </label>
+        )}
+
         <button type="submit" disabled={pending || tooBig}>
-          {pending ? "Publishing… (up to a minute)" : "Post now"}
+          {pending ? (when === "now" ? "Publishing… (up to a minute)" : "Scheduling…") : when === "now" ? "Post now" : "Schedule post"}
         </button>
-        <p className="hint">Scheduling for later is coming next.</p>
         {state.status === "error" && <p className="notice error">{state.message}</p>}
       </div>
 

@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
+import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
+import { cancelScheduledPost } from "./actions";
 
 export const metadata = { title: "Home · Stack" };
 
@@ -9,7 +11,15 @@ type Variant = {
   permalink: string | null;
   error: string | null;
 };
-type Post = { id: string; caption: string; status: string; created_at: string; published_at: string | null; post_variants: Variant[] };
+type Post = {
+  id: string;
+  caption: string;
+  status: string;
+  created_at: string;
+  published_at: string | null;
+  scheduled_at: string | null;
+  post_variants: Variant[];
+};
 
 const STATUS_LABEL: Record<string, string> = {
   published: "Published",
@@ -34,7 +44,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 async function HomeContent() {
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
-  const [{ data: accounts }, { data: posts }] = await Promise.all([
+  const [{ data: accounts }, { data: posts }, { data: upcoming }] = await Promise.all([
     supabase
       .from("social_account_summaries")
       .select("id, platform, username, status, token_expires_at")
@@ -43,10 +53,18 @@ async function HomeContent() {
     supabase
       .from("posts")
       .select(
-        "id, caption, status, created_at, published_at, post_variants(social_account_id, status, permalink, error)",
+        "id, caption, status, created_at, published_at, scheduled_at, post_variants(social_account_id, status, permalink, error)",
       )
       .eq("organization_id", org.id)
+      .neq("status", "scheduled")
       .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("posts")
+      .select("id, caption, scheduled_at, post_variants(social_account_id)")
+      .eq("organization_id", org.id)
+      .eq("status", "scheduled")
+      .order("scheduled_at", { ascending: true })
       .limit(20),
   ]);
 
@@ -70,6 +88,37 @@ async function HomeContent() {
             </a>
           )}
         </div>
+
+        <section className="card">
+          <h2>Coming up</h2>
+          {!upcoming || upcoming.length === 0 ? (
+            <p className="muted">Nothing scheduled. {hasAccounts && <a href="/compose">Schedule a post</a>}</p>
+          ) : (
+            <ul className="post-list">
+              {upcoming.map((p) => (
+                <li key={p.id}>
+                  <div className="post-meta">
+                    <span className="pill scheduled">Scheduled</span>
+                    <span className="muted">{formatInZone(p.scheduled_at as string, org.timezone)}</span>
+                    <span className="muted">
+                      →{" "}
+                      {(p.post_variants as { social_account_id: string }[])
+                        .map((v) => "@" + (usernames.get(v.social_account_id) ?? "account"))
+                        .join(", ")}
+                    </span>
+                  </div>
+                  <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
+                  <form action={cancelScheduledPost}>
+                    <input type="hidden" name="post_id" value={p.id} />
+                    <button type="submit" className="secondary small">
+                      Cancel
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className="card">
           <h2>Recent posts</h2>

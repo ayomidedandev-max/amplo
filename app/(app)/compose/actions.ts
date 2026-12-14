@@ -1,21 +1,25 @@
 "use server";
 
-import { decrypt } from "@/lib/crypto";
 import { prepareForInstagram, storePublicJpeg } from "@/lib/media";
-import { MetaError, publishImage } from "@/lib/meta";
+import { publishPost, type PublishResult } from "@/lib/publisher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { formatInZone, zonedTimeToUtc } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 
-export type PublishResult = { username: string; ok: boolean; permalink?: string | null; error?: string };
 export type ComposeState =
   | { status: "idle" }
-  | { status: "done"; results: PublishResult[]; cropped: boolean }
+  | { status: "published"; results: PublishResult[]; cropped: boolean }
+  | { status: "scheduled"; when: string; cropped: boolean }
   | { status: "error"; message: string };
 
-export async function publishNow(_prev: ComposeState, formData: FormData): Promise<ComposeState> {
+const MIN_LEAD_MS = 2 * 60 * 1000; // schedule at least 2 minutes ahead
+const MAX_LEAD_MS = 75 * 24 * 60 * 60 * 1000; // and at most 75 days ahead
+
+export async function savePost(_prev: ComposeState, formData: FormData): Promise<ComposeState> {
   const { user, org } = await requireWorkspace();
 
+  const when = String(formData.get("when") || "now");
   const accountIds = formData.getAll("accounts").map(String).filter(Boolean);
   const photo = formData.get("photo");
   const hashtags = String(formData.get("hashtags") || "")
@@ -30,10 +34,19 @@ export async function publishNow(_prev: ComposeState, formData: FormData): Promi
   if (caption.length > 2200) return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
   if (hashtags.length > 30) return { status: "error", message: "Instagram allows at most 30 hashtags." };
 
+  let scheduledAt: Date | null = null;
+  if (when === "later") {
+    scheduledAt = zonedTimeToUtc(String(formData.get("scheduled_at") || ""), org.timezone);
+    if (!scheduledAt) return { status: "error", message: "Pick a date and time for the post." };
+    const lead = scheduledAt.getTime() - Date.now();
+    if (lead < MIN_LEAD_MS) return { status: "error", message: "Pick a time at least 2 minutes from now, or choose Post now." };
+    if (lead > MAX_LEAD_MS) return { status: "error", message: "You can schedule up to 75 days ahead." };
+  }
+
   const admin = createAdminClient();
   const { data: accounts, error: accErr } = await admin
     .from("social_accounts")
-    .select("id, external_id, username, access_token_encrypted, status")
+    .select("id")
     .eq("organization_id", org.id)
     .in("id", accountIds);
   if (accErr) return { status: "error", message: accErr.message };
@@ -41,7 +54,7 @@ export async function publishNow(_prev: ComposeState, formData: FormData): Promi
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
   }
 
-  // 1. Prepare and store the photo.
+  // 1. Prepare and store the photo now, so a scheduled post has everything it needs later.
   let prepared;
   let stored;
   try {
@@ -51,11 +64,17 @@ export async function publishNow(_prev: ComposeState, formData: FormData): Promi
     return { status: "error", message: err instanceof Error ? err.message : "Couldn't process that photo." };
   }
 
-  // 2. Record the post (as the signed-in person, so RLS checks they belong to this workspace).
+  // 2. Record the post as the signed-in person (RLS checks they belong to this workspace).
   const supabase = await createClient();
   const { data: post, error: postErr } = await supabase
     .from("posts")
-    .insert({ organization_id: org.id, created_by: user.id, caption, status: "publishing" })
+    .insert({
+      organization_id: org.id,
+      created_by: user.id,
+      caption,
+      status: scheduledAt ? "scheduled" : "publishing",
+      scheduled_at: scheduledAt?.toISOString() ?? null,
+    })
     .select("id")
     .single();
   if (postErr || !post) return { status: "error", message: postErr?.message ?? "Couldn't save the post." };
@@ -71,51 +90,14 @@ export async function publishNow(_prev: ComposeState, formData: FormData): Promi
     bytes: prepared.buffer.length,
     created_by: user.id,
   });
+  const { error: varErr } = await admin
+    .from("post_variants")
+    .insert(accounts.map((a) => ({ post_id: post.id, social_account_id: a.id, status: "pending" })));
+  if (varErr) return { status: "error", message: varErr.message };
 
-  // 3. Publish to each account and record what happened.
-  const results: PublishResult[] = [];
-  for (const account of accounts) {
-    const { data: variant } = await admin
-      .from("post_variants")
-      .insert({ post_id: post.id, social_account_id: account.id, status: "publishing" })
-      .select("id")
-      .single();
-    try {
-      const out = await publishImage({
-        accessToken: decrypt(account.access_token_encrypted),
-        igUserId: account.external_id,
-        imageUrl: stored.publicUrl,
-        caption,
-      });
-      results.push({ username: account.username ?? "", ok: true, permalink: out.permalink });
-      if (variant) {
-        await admin
-          .from("post_variants")
-          .update({ status: "published", external_media_id: out.mediaId, permalink: out.permalink, published_at: new Date().toISOString() })
-          .eq("id", variant.id);
-        await admin.from("publish_attempts").insert({ post_variant_id: variant.id, ok: true });
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Publish failed", err instanceof MetaError ? err.details : err);
-      results.push({ username: account.username ?? "", ok: false, error: message });
-      if (variant) {
-        await admin.from("post_variants").update({ status: "failed", error: message }).eq("id", variant.id);
-        await admin.from("publish_attempts").insert({
-          post_variant_id: variant.id,
-          ok: false,
-          error: err instanceof MetaError ? (err.details as object) ?? { message } : { message },
-        });
-      }
-    }
+  if (scheduledAt) {
+    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), cropped: prepared.cropped };
   }
-
-  const okCount = results.filter((r) => r.ok).length;
-  const status = okCount === results.length ? "published" : okCount === 0 ? "failed" : "partially_published";
-  await admin
-    .from("posts")
-    .update({ status, published_at: okCount ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
-    .eq("id", post.id);
-
-  return { status: "done", results, cropped: prepared.cropped };
+  const results = await publishPost(post.id);
+  return { status: "published", results, cropped: prepared.cropped };
 }

@@ -38,7 +38,22 @@ async function ComposeContent() {
   }
   return (
     <section className="card">
-      <ComposeForm accounts={accounts as { id: string; username: string }[]} />
+      <ComposeForm accounts={accounts as { id: string; username: string }[]} timeZone={org.timezone} minLocal={localNow(org.timezone)} />
     </section>
   );
+}
+
+/** Current wall-clock time in the workspace's zone, as "YYYY-MM-DDTHH:mm" for the date picker. */
+function localNow(timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date());
+  const g = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
 }

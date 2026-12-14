@@ -4,6 +4,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { createHmac } from "node:crypto";
 import pg from "pg";
 
 const candidates = [process.env.POSTGRES_URL_NON_POOLING, process.env.POSTGRES_URL].filter(Boolean);
@@ -66,6 +67,34 @@ try {
     }
   }
   if (!process.exitCode) console.log("[migrate] Database is up to date.");
+  if (!process.exitCode) await setUpTimer(client);
 } finally {
   await client.end();
+}
+
+// Points the once-a-minute database timer at this deployment's publish endpoint.
+async function setUpTimer(client) {
+  const appUrl = (process.env.APP_URL || "").replace(/\/$/, "");
+  const secret = process.env.SESSION_SECRET;
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(appUrl) || !secret) {
+    console.warn("[migrate] APP_URL or SESSION_SECRET missing; scheduled posting timer not set up.");
+    return;
+  }
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") {
+    console.log("[migrate] Preview build: leaving the production timer alone.");
+    return;
+  }
+  const token = createHmac("sha256", secret).update("stack-cron-v1").digest("hex");
+  const command = `select net.http_post(
+    url := '${appUrl}/api/cron/publish',
+    headers := jsonb_build_object('Authorization', 'Bearer ${token}', 'Content-Type', 'application/json'),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  )`;
+  try {
+    await client.query("select cron.schedule($1, $2, $3)", ["stack-publish-due", "* * * * *", command]);
+    console.log("[migrate] Scheduled posting timer is running every minute.");
+  } catch (err) {
+    console.warn(`[migrate] Could not set up the scheduled posting timer: ${err.message}`);
+  }
 }

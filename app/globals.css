@@ -98,3 +98,6 @@ fieldset.accounts legend { font-weight: 500; margin-bottom: 6px; }
 .ig-card img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
 .ig-empty { aspect-ratio: 4 / 5; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
 .ig-caption { padding: 10px; margin: 0; font-size: 14px; white-space: pre-line; }
+fieldset.when { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+fieldset.when legend { font-weight: 500; margin-bottom: 6px; }
+.pill.scheduled { color: var(--accent); border-color: var(--accent); }
