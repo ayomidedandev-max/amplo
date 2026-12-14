@@ -51,6 +51,9 @@ export function buildLoginUrl(state: string): string {
   url.searchParams.set("redirect_uri", config.redirectUri);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("state", state);
+  // Always show both "Continue with Instagram" and "Continue with Facebook",
+  // even if the browser is already logged in to Facebook.
+  url.searchParams.set("prompt", "login");
   return url.toString();
 }
 
