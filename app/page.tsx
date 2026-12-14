@@ -1,48 +1,54 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { missingEnv } from "@/lib/config";
 import { getUser } from "@/lib/workspace";
 
-export default function Landing() {
-  return (
-    <main>
-      <h1>Stack</h1>
-      <p className="sub">Write once, post everywhere. Social media made simple for student associations.</p>
-        <LandingContent />
-      <footer>
-        <a href="/privacy">Privacy policy</a> · <a href="/data-deletion">Data deletion</a>
-      </footer>
-    </main>
-  );
-}
-
-async function LandingContent() {
+export default async function Landing() {
   await connection(); // always render per request (sign-in state)
   const missing = missingEnv();
-  if (missing.length > 0) {
-    return (
-      <section className="card">
-        <h2>Setup needed</h2>
-        <p>Add these settings in Vercel, then redeploy:</p>
-        <ul className="checklist">
-          {missing.map((m) => (
-            <li key={m}>
-              <code>{m}</code>
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  }
-  const user = await getUser();
-  if (user) redirect("/home");
+  if (missing.length === 0 && (await getUser())) redirect("/home");
+
   return (
-    <section className="card">
-      <h2>Get started</h2>
-      <p>Sign in with your email. We&apos;ll send you a link, so there&apos;s no password to remember.</p>
-      <a className="button" href="/login">
-        Sign in
-      </a>
-    </section>
+    <main className="auth">
+      <div className="auth-card">
+        <div className="stack-sm">
+          <span className="brand-name" style={{ fontSize: 22 }}>
+            Stack
+          </span>
+          <h1>Write once. Post everywhere.</h1>
+          <p className="muted">
+            Social media made simple for student associations. Plan your posts, schedule them, and let Stack publish
+            for you.
+          </p>
+        </div>
+        {missing.length > 0 ? (
+          <section className="card stack-sm">
+            <h2>Setup needed</h2>
+            <p className="small">Add these settings in Vercel, then redeploy:</p>
+            <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
+              {missing.map((m) => (
+                <li key={m}>
+                  <code>{m}</code>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <Link className="button block" href="/login">
+            Get started
+          </Link>
+        )}
+        <p className="small muted" style={{ textAlign: "center" }}>
+          <Link href="/privacy" className="muted">
+            Privacy policy
+          </Link>{" "}
+          ·{" "}
+          <Link href="/data-deletion" className="muted">
+            Data deletion
+          </Link>
+        </p>
+      </div>
+    </main>
   );
 }

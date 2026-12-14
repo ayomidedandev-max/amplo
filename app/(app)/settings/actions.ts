@@ -1,0 +1,19 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireWorkspace } from "@/lib/workspace";
+
+/** Disconnects an account: deletes its stored access token but keeps post history. */
+export async function disconnectAccount(formData: FormData) {
+  const { org } = await requireWorkspace();
+  if (org.role !== "admin") return;
+  const id = String(formData.get("account_id") || "");
+  await createAdminClient()
+    .from("social_accounts")
+    .update({ status: "disconnected", access_token_encrypted: "revoked", updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("organization_id", org.id);
+  revalidatePath("/settings");
+  revalidatePath("/home");
+}

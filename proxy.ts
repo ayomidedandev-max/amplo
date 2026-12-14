@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
   // Quick gate: signed-out visitors go to sign-in before any private page renders.
   // (Pages check again on the server; this just gives a clean redirect.)
   const path = request.nextUrl.pathname;
-  const isPrivate = ["/home", "/compose", "/onboarding"].some((p) => path === p || path.startsWith(p + "/"));
+  const isPrivate = ["/home", "/compose", "/onboarding", "/settings"].some((p) => path === p || path.startsWith(p + "/"));
   if (!user && isPrivate) {
     const redirect = NextResponse.redirect(new URL("/login", request.url));
     for (const c of response.cookies.getAll()) redirect.cookies.set(c);

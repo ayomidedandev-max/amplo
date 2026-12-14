@@ -8,23 +8,29 @@ export function LoginForm() {
 
   if (state.status === "sent") {
     return (
-      <div className="notice success">
-        Check <b>{state.email}</b> for a sign-in link. Open it in this same browser. (It can take a minute; check spam
-        too.)
+      <div className="stack-sm">
+        <h2>Check your email</h2>
+        <p>
+          We sent a sign-in link to <b>{state.email}</b>.
+        </p>
+        <p className="small muted">
+          Open it in this same browser. On a phone, if your email app opens links inside itself, long-press the link
+          and choose &quot;Open in browser&quot;. Can&apos;t find it? Check spam.
+        </p>
       </div>
     );
   }
 
   return (
-    <form action={action} className="stack-form">
-      <label>
+    <form action={action} className="form">
+      <label className="field">
         Email
         <input name="email" type="email" autoComplete="email" required placeholder="you@example.com" />
       </label>
-      <button type="submit" disabled={pending}>
+      {state.status === "error" && <p className="notice error">{state.message}</p>}
+      <button type="submit" className="block" disabled={pending}>
         {pending ? "Sending…" : "Email me a sign-in link"}
       </button>
-      {state.status === "error" && <p className="notice error">{state.message}</p>}
     </form>
   );
 }

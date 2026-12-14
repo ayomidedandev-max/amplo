@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
@@ -5,12 +6,7 @@ import { cancelScheduledPost } from "./actions";
 
 export const metadata = { title: "Home · Stack" };
 
-type Variant = {
-  social_account_id: string;
-  status: string;
-  permalink: string | null;
-  error: string | null;
-};
+type Variant = { social_account_id: string; status: string; permalink: string | null; error: string | null };
 type Post = {
   id: string;
   caption: string;
@@ -19,6 +15,7 @@ type Post = {
   published_at: string | null;
   scheduled_at: string | null;
   post_variants: Variant[];
+  media: { public_url: string }[];
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -30,171 +27,255 @@ const STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
 };
 
+function daysAgoIso(days: number) {
+  return new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+}
+
+function greeting(timeZone: string) {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+function dayAndTime(iso: string, timeZone: string) {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
+  return { day, time };
+}
+
 export default async function Home({ searchParams }: PageProps<"/home">) {
   const params = await searchParams;
   const connected = typeof params.connected === "string" ? params.connected : null;
-  return (
-    <>
-      {connected && <p className="notice success">Connected {connected}. You&apos;re ready to post.</p>}
-        <HomeContent />
-    </>
-  );
-}
-
-async function HomeContent() {
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
-  const [{ data: accounts }, { data: posts }, { data: upcoming }] = await Promise.all([
+  const select =
+    "id, caption, status, created_at, published_at, scheduled_at, post_variants(social_account_id, status, permalink, error), media(public_url)";
+  const weekAgo = daysAgoIso(7);
+
+  const [{ data: accounts }, { data: upcoming }, { data: recent }, { data: failed }] = await Promise.all([
     supabase
       .from("social_account_summaries")
-      .select("id, platform, username, status, token_expires_at")
+      .select("id, platform, username, status")
       .eq("organization_id", org.id)
       .order("created_at"),
+    supabase.from("posts").select(select).eq("organization_id", org.id).eq("status", "scheduled").order("scheduled_at").limit(10),
     supabase
       .from("posts")
-      .select(
-        "id, caption, status, created_at, published_at, scheduled_at, post_variants(social_account_id, status, permalink, error)",
-      )
+      .select(select)
       .eq("organization_id", org.id)
-      .neq("status", "scheduled")
+      .in("status", ["published", "partially_published", "publishing"])
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(10),
     supabase
       .from("posts")
-      .select("id, caption, scheduled_at, post_variants(social_account_id)")
+      .select(select)
       .eq("organization_id", org.id)
-      .eq("status", "scheduled")
-      .order("scheduled_at", { ascending: true })
-      .limit(20),
+      .in("status", ["failed", "partially_published"])
+      .gte("updated_at", weekAgo)
+      .order("updated_at", { ascending: false })
+      .limit(5),
   ]);
 
   const usernames = new Map((accounts ?? []).map((a) => [a.id as string, a.username as string]));
-  const firstName = (user.email ?? "").split("@")[0];
+  const handles = (p: Post) => p.post_variants.map((v) => "@" + (usernames.get(v.social_account_id) ?? "account")).join(", ");
   const hasAccounts = (accounts?.length ?? 0) > 0;
+  const name = (user.email ?? "").split("@")[0];
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: org.timezone });
+
+  const attention = (where: "side" | "mobile-only") =>
+    failed && failed.length > 0 ? (
+
+            <section className={`card attention stack-sm ${where}`}>
+              <h2>Needs attention</h2>
+              {(failed as unknown as Post[]).map((p) => {
+                const err = p.post_variants.find((v) => v.status === "failed")?.error;
+                return (
+                  <div key={p.id} className="stack-sm" style={{ gap: 4 }}>
+                    <b className="small">
+                      {STATUS_LABEL[p.status]} · {formatInZone(p.scheduled_at ?? p.created_at, org.timezone)}
+                    </b>
+                    <p className="small muted caption">{p.caption || "No caption"}</p>
+                    {err && <p className="small" style={{ color: "var(--bad)" }}>{err}</p>}
+                  </div>
+                );
+              })}
+              <Link href="/compose" className="button small secondary" style={{ justifySelf: "start" }}>
+                Write it again
+              </Link>
+            </section>
+    ) : null;
 
   return (
-    <div className="home-grid">
-      <div className="home-main">
-        <div className="row">
-          <div>
-            <p className="muted" style={{ margin: 0 }}>
-              {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: org.timezone })}
-            </p>
-            <h1 style={{ margin: 0 }}>Hello, {firstName}</h1>
-          </div>
-          {hasAccounts && (
-            <a className="button" href="/compose">
-              New post
-            </a>
-          )}
+    <div className="page">
+      {connected && <p className="notice success">Connected {connected}. You&apos;re ready to post.</p>}
+
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">{today}</p>
+          <h1>
+            {greeting(org.timezone)}, {name}
+          </h1>
         </div>
-
-        <section className="card">
-          <h2>Coming up</h2>
-          {!upcoming || upcoming.length === 0 ? (
-            <p className="muted">Nothing scheduled. {hasAccounts && <a href="/compose">Schedule a post</a>}</p>
-          ) : (
-            <ul className="post-list">
-              {upcoming.map((p) => (
-                <li key={p.id}>
-                  <div className="post-meta">
-                    <span className="pill scheduled">Scheduled</span>
-                    <span className="muted">{formatInZone(p.scheduled_at as string, org.timezone)}</span>
-                    <span className="muted">
-                      →{" "}
-                      {(p.post_variants as { social_account_id: string }[])
-                        .map((v) => "@" + (usernames.get(v.social_account_id) ?? "account"))
-                        .join(", ")}
-                    </span>
-                  </div>
-                  <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
-                  <form action={cancelScheduledPost}>
-                    <input type="hidden" name="post_id" value={p.id} />
-                    <button type="submit" className="secondary small">
-                      Cancel
-                    </button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>Recent posts</h2>
-          {!posts || posts.length === 0 ? (
-            <p className="muted">
-              Nothing posted yet.{" "}
-              {hasAccounts ? <a href="/compose">Write your first post</a> : "Connect Instagram first."}
-            </p>
-          ) : (
-            <ul className="post-list">
-              {(posts as unknown as Post[]).map((p) => (
-                <li key={p.id}>
-                  <div className="post-meta">
-                    <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
-                    <span className="muted">
-                      {new Date(p.published_at ?? p.created_at).toLocaleString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        timeZone: org.timezone,
-                      })}
-                    </span>
-                  </div>
-                  <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
-                  <div className="variants">
-                    {p.post_variants.map((v, i) => (
-                      <span key={i} className="muted">
-                        @{usernames.get(v.social_account_id) ?? "account"}:{" "}
-                        {v.permalink ? (
-                          <a href={v.permalink} target="_blank" rel="noreferrer">
-                            view post
-                          </a>
-                        ) : (
-                          v.error ?? v.status
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {hasAccounts && (
+          <Link href="/compose" className="button desktop-only">
+            New post
+          </Link>
+        )}
       </div>
 
-      <aside className="home-side">
-        <section className="card">
-          <h2>Connected accounts</h2>
-          {hasAccounts ? (
-            <ul className="account-list">
-              {accounts!.map((a) => (
-                <li key={a.id}>
-                  <span>
-                    <b>@{a.username}</b> <span className="muted">· {a.platform}</span>
+      {attention("mobile-only")}
+
+      {!hasAccounts && (
+        <section className="card row">
+          <div className="stack-sm" style={{ flex: "1 1 260px" }}>
+            <b>Setup: 1 step left</b>
+            <div className="progress" aria-hidden="true">
+              <span className="on" />
+              <span className="on" />
+              <span />
+            </div>
+          </div>
+          <Link href="/onboarding/connect" className="button">
+            Connect Instagram
+          </Link>
+        </section>
+      )}
+
+      <div className="home-grid">
+        <div className="stack">
+          <section className="card">
+            <div className="card-head">
+              <h2>Coming up</h2>
+              {hasAccounts && (
+                <Link href="/compose" className="small">
+                  Schedule a post
+                </Link>
+              )}
+            </div>
+            {!upcoming || upcoming.length === 0 ? (
+              <p className="empty">Nothing scheduled yet. Plan your next post and Stack will publish it for you.</p>
+            ) : (
+              <ul className="list">
+                {(upcoming as unknown as Post[]).map((p) => {
+                  const { day, time } = dayAndTime(p.scheduled_at!, org.timezone);
+                  return (
+                    <li key={p.id}>
+                      <span className="when-col">
+                        <b>{day}</b>
+                        <span className="muted">{time}</span>
+                      </span>
+                      {p.media[0] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="thumb" src={p.media[0].public_url} alt="" />
+                      ) : (
+                        <span className="thumb" />
+                      )}
+                      <div className="item-body">
+                        <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
+                        <div className="meta">
+                          <span className="pill scheduled">Scheduled</span>
+                          <span>{handles(p)}</span>
+                          <form action={cancelScheduledPost}>
+                            <input type="hidden" name="post_id" value={p.id} />
+                            <button type="submit" className="link-button">
+                              Cancel
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h2>Recent posts</h2>
+            </div>
+            {!recent || recent.length === 0 ? (
+              <p className="empty">
+                Nothing posted yet.{" "}
+                {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect Instagram to get started."}
+              </p>
+            ) : (
+              <ul className="list">
+                {(recent as unknown as Post[]).map((p) => {
+                  const { day, time } = dayAndTime(p.published_at ?? p.created_at, org.timezone);
+                  const link = p.post_variants.find((v) => v.permalink)?.permalink;
+                  return (
+                    <li key={p.id}>
+                      <span className="when-col">
+                        <b>{day}</b>
+                        <span className="muted">{time}</span>
+                      </span>
+                      {p.media[0] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="thumb" src={p.media[0].public_url} alt="" />
+                      ) : (
+                        <span className="thumb" />
+                      )}
+                      <div className="item-body">
+                        <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
+                        <div className="meta">
+                          <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+                          <span>{handles(p)}</span>
+                          {link && (
+                            <a href={link} target="_blank" rel="noreferrer">
+                              View on Instagram
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <div className="stack">
+          {attention("side")}
+          <section className="card">
+            <div className="card-head">
+              <h2>Accounts</h2>
+              <Link href="/settings" className="small">
+                Manage
+              </Link>
+            </div>
+            {hasAccounts ? (
+              accounts!.map((a) => (
+                <div key={a.id} className="account-row">
+                  <span className="avatar" aria-hidden="true">
+                    {(a.username ?? "?").charAt(0)}
                   </span>
-                  <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>{a.status}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No accounts yet.</p>
-          )}
-          <a href="/onboarding/connect">{hasAccounts ? "Connect another account" : "Connect Instagram"}</a>
-        </section>
-        <section className="card">
-          <h2>Workspace</h2>
-          <p style={{ margin: 0 }}>
-            <b>{org.name}</b>
-          </p>
-          {org.parent_organization && <p className="muted" style={{ margin: 0 }}>{org.parent_organization}</p>}
-          <p className="muted" style={{ margin: "8px 0 0" }}>
-            Time zone: {org.timezone} · You&apos;re {org.role === "admin" ? "an admin" : "an editor"}
-          </p>
-        </section>
-      </aside>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b>@{a.username}</b>
+                    <span className="small muted" style={{ display: "block" }}>
+                      Instagram
+                    </span>
+                  </span>
+                  <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
+                    {a.status === "connected" ? "Connected" : "Reconnect"}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="muted small">No accounts connected yet.</p>
+            )}
+          </section>
+
+          <section className="card stack-sm">
+            <h2>Event campaigns</h2>
+            <p className="small muted">Turn one event into a full run of posts: announcement, countdown, day-of and recap.</p>
+            <span className="pill" style={{ justifySelf: "start" }}>
+              Coming soon
+            </span>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

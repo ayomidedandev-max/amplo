@@ -29,12 +29,8 @@ export function zonedTimeToUtc(local: string, timeZone: string): Date | null {
 }
 
 export function formatInZone(date: Date | string, timeZone: string): string {
-  return new Date(date).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone,
-  });
+  const d = new Date(date);
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
+  return `${day}, ${time}`;
 }

@@ -1,40 +1,59 @@
+import Link from "next/link";
+import { OnboardShell } from "@/components/onboard-shell";
 import { requireWorkspace } from "@/lib/workspace";
 
 export const metadata = { title: "Connect Instagram · Stack" };
 
 export default async function Connect({ searchParams }: PageProps<"/onboarding/connect">) {
+  await requireWorkspace();
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : null;
   return (
-    <main>
-      <p className="step">Step 2 of 2</p>
-      <h1>Connect your Instagram</h1>
-      <p className="sub">Stack posts for you. We never see your password, and you can disconnect at any time.</p>
+    <OnboardShell step={3} back="/home">
+      <div className="stack-sm">
+        <p className="eyebrow desktop-only">Step 3 of 3</p>
+        <h1>Connect your Instagram</h1>
+        <p className="muted">Stack posts for you. We never see your password, and you can disconnect at any time.</p>
+      </div>
       {error && <p className="notice error">{error}</p>}
-        <Body />
-    </main>
-  );
-}
-
-async function Body() {
-  await requireWorkspace();
-  return (
-    <section className="card stack-form">
-      <div>
-        <h2>Quick check before you connect</h2>
+      <div className="stack-sm callout">
+        <b className="small">Quick check before you connect</b>
         <ul className="checklist">
           <li>
-            Your Instagram is a <b>Business or Creator</b> account (Instagram app → Settings → Account type and tools).
+            <span>
+              Your Instagram is a <b>Business or Creator</b> account.
+              <span className="hint" style={{ display: "block" }}>
+                Not sure? In the Instagram app: Settings → Account type and tools.
+              </span>
+            </span>
           </li>
-          <li>You know the association account&apos;s login. Instagram opens to log you in.</li>
+          <li>
+            <span>
+              You know the association account&apos;s login.
+              <span className="hint" style={{ display: "block" }}>
+                Instagram opens so you can log in.
+              </span>
+            </span>
+          </li>
         </ul>
       </div>
-      <a className="button" href="/api/auth/meta/login">
+      <a className="button block" href="/api/auth/meta/login">
         Connect Instagram
       </a>
-      <a href="/home" className="muted-link">
+      <div className="stack-sm">
+        <span className="small muted">Also coming</span>
+        <div className="two-col">
+          <div className="row card" style={{ padding: "12px 14px" }}>
+            Facebook Page <span className="pill">Soon</span>
+          </div>
+          <div className="row card" style={{ padding: "12px 14px" }}>
+            LinkedIn page <span className="pill">Soon</span>
+          </div>
+        </div>
+      </div>
+      <Link href="/home" className="muted" style={{ textAlign: "center" }}>
         I&apos;ll do this later
-      </a>
-    </section>
+      </Link>
+    </OnboardShell>
   );
 }

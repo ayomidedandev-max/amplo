@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { ComposeForm } from "./compose-form";
@@ -6,16 +7,7 @@ export const metadata = { title: "New post · Stack" };
 // Publishing waits for Instagram to process the photo.
 export const maxDuration = 60;
 
-export default function Compose() {
-  return (
-    <>
-      <h1>New post</h1>
-        <ComposeContent />
-    </>
-  );
-}
-
-async function ComposeContent() {
+export default async function Compose() {
   const { org } = await requireWorkspace();
   const supabase = await createClient();
   const { data: accounts } = await supabase
@@ -28,18 +20,23 @@ async function ComposeContent() {
 
   if (!accounts || accounts.length === 0) {
     return (
-      <section className="card">
-        <p>Connect an Instagram account before posting.</p>
-        <a className="button" href="/onboarding/connect">
-          Connect Instagram
-        </a>
-      </section>
+      <div className="page">
+        <h1>New post</h1>
+        <section className="card stack" style={{ maxWidth: 520 }}>
+          <p>Connect an Instagram account before you post.</p>
+          <Link className="button" href="/onboarding/connect" style={{ justifySelf: "start" }}>
+            Connect Instagram
+          </Link>
+        </section>
+      </div>
     );
   }
   return (
-    <section className="card">
-      <ComposeForm accounts={accounts as { id: string; username: string }[]} timeZone={org.timezone} minLocal={localNow(org.timezone)} />
-    </section>
+    <ComposeForm
+      accounts={accounts as { id: string; username: string }[]}
+      timeZone={org.timezone}
+      minLocal={localNow(org.timezone)}
+    />
   );
 }
 

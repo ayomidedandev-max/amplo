@@ -1,39 +1,60 @@
+import Link from "next/link";
+import { SidebarNav, TabBar } from "@/components/nav";
 import { requireWorkspace } from "@/lib/workspace";
 
-export default function AppLayout({ children }: LayoutProps<"/">) {
-  return (
-    <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <a href="/home" className="brand">
-            Stack
-          </a>
-          <nav className="topnav">
-            <a href="/home">Home</a>
-            <a href="/compose" className="button small">
-              + New post
-            </a>
-          </nav>
-            <Who />
-        </div>
-      </header>
-      <main className="wide">{children}</main>
-    </>
-  );
-}
-
-async function Who() {
+export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, org } = await requireWorkspace();
+  const initial = org.name.trim().charAt(0) || "S";
   return (
-    <div className="who">
-      <span className="muted">
-        {org.name} · {user.email}
-      </span>
-      <form action="/auth/signout" method="post">
-        <button className="secondary small" type="submit">
-          Sign out
-        </button>
-      </form>
+    <div className="app">
+      <aside className="sidebar">
+        <Link href="/home" className="brand">
+          <span className="avatar square" aria-hidden="true">
+            {initial}
+          </span>
+          <span>
+            <span className="brand-name" style={{ display: "block" }}>
+              Stack
+            </span>
+            <span className="brand-sub" style={{ display: "block" }}>
+              {org.name}
+            </span>
+          </span>
+        </Link>
+        <Link href="/compose" className="button new-post">
+          + New post
+        </Link>
+        <SidebarNav />
+        <div className="sidebar-foot">
+          <div className="me">
+            <span className="avatar" aria-hidden="true">
+              {(user.email ?? "?").charAt(0)}
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <span className="me-email" style={{ display: "block" }}>
+                {user.email}
+              </span>
+              <span className="small muted">{org.role === "admin" ? "Admin" : "Editor"}</span>
+            </span>
+          </div>
+        </div>
+      </aside>
+
+      <div className="content">
+        <header className="mobile-top">
+          <Link href="/home" className="brand" style={{ padding: 0 }}>
+            <span className="avatar square" aria-hidden="true">
+              {initial}
+            </span>
+            <span className="brand-name">Stack</span>
+          </Link>
+          <span className="small muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {org.name}
+          </span>
+        </header>
+        {children}
+      </div>
+      <TabBar />
     </div>
   );
 }
