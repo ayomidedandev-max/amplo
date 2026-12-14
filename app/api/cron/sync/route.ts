@@ -1,0 +1,98 @@
+// Runs every 15 minutes (database timer):
+// 1. checks recently published posts still exist on Instagram,
+// 2. moves posts deleted there into "Recently deleted",
+// 3. permanently removes posts that have been in "Recently deleted" for over 7 days.
+import { NextRequest, NextResponse } from "next/server";
+import { isValidCronRequest } from "@/lib/cron-secret";
+import { decrypt } from "@/lib/crypto";
+import { instagramMediaExists } from "@/lib/meta";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const maxDuration = 60;
+const DAY = 24 * 60 * 60 * 1000;
+
+export async function POST(request: NextRequest) {
+  if (!isValidCronRequest(request.headers.get("authorization"))) {
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
+  const admin = createAdminClient();
+  const now = new Date();
+
+  // 1–2. Check up to 50 published posts from the last 90 days, least recently checked first.
+  const { data: variants } = await admin
+    .from("post_variants")
+    .select("id, post_id, external_media_id, social_accounts(access_token_encrypted, status)")
+    .eq("status", "published")
+    .is("removed_on_platform_at", null)
+    .not("external_media_id", "is", null)
+    .gte("published_at", new Date(now.getTime() - 90 * DAY).toISOString())
+    .or(`checked_at.is.null,checked_at.lt.${new Date(now.getTime() - 15 * 60 * 1000).toISOString()}`)
+    .order("checked_at", { ascending: true, nullsFirst: true })
+    .limit(50);
+
+  let removed = 0;
+  const touchedPosts = new Set<string>();
+  for (const v of variants ?? []) {
+    const account = (Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts) as {
+      access_token_encrypted: string;
+      status: string;
+    } | null;
+    if (!account || account.status !== "connected") continue;
+    let exists: boolean | null = null;
+    try {
+      exists = await instagramMediaExists(v.external_media_id as string, decrypt(account.access_token_encrypted));
+    } catch {
+      exists = null;
+    }
+    if (exists === false) {
+      removed++;
+      touchedPosts.add(v.post_id as string);
+      await admin
+        .from("post_variants")
+        .update({ removed_on_platform_at: now.toISOString(), checked_at: now.toISOString() })
+        .eq("id", v.id);
+    } else {
+      await admin.from("post_variants").update({ checked_at: now.toISOString() }).eq("id", v.id);
+    }
+  }
+
+  // A post whose every published copy is gone moves to "Recently deleted".
+  for (const postId of touchedPosts) {
+    const { data: all } = await admin
+      .from("post_variants")
+      .select("status, removed_on_platform_at")
+      .eq("post_id", postId);
+    const published = (all ?? []).filter((x) => x.status === "published");
+    if (published.length > 0 && published.every((x) => x.removed_on_platform_at)) {
+      await admin
+        .from("posts")
+        .update({ deleted_at: now.toISOString(), deleted_reason: "platform", updated_at: now.toISOString() })
+        .eq("id", postId)
+        .is("deleted_at", null);
+    }
+  }
+
+  // 3. Permanently remove posts deleted more than 7 days ago, including their photos.
+  const cutoff = new Date(now.getTime() - 7 * DAY).toISOString();
+  const { data: expired } = await admin
+    .from("posts")
+    .select("id, media(storage_path)")
+    .lt("deleted_at", cutoff)
+    .limit(100);
+  let purged = 0;
+  for (const p of expired ?? []) {
+    const paths = ((p.media ?? []) as { storage_path: string }[]).map((m) => m.storage_path);
+    // Only delete a file if no other post (e.g. a "Post again" copy) still uses it.
+    const { data: shared } = paths.length
+      ? await admin.from("media").select("storage_path").in("storage_path", paths).neq("post_id", p.id)
+      : { data: [] };
+    const keep = new Set((shared ?? []).map((m) => m.storage_path));
+    const toDelete = paths.filter((x) => !keep.has(x));
+    if (toDelete.length) await admin.storage.from("media").remove(toDelete);
+    await admin.from("media").delete().eq("post_id", p.id);
+    await admin.from("posts").delete().eq("id", p.id);
+    purged++;
+  }
+
+  return NextResponse.json({ ok: true, checked: variants?.length ?? 0, removed, purged });
+}

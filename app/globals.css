@@ -303,3 +303,21 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .carousel-track::-webkit-scrollbar { display: none; }
 .carousel-slide { position: relative; flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .carousel-track { scroll-behavior: auto; } }
+
+/* Folded sections & post menu */
+details.fold > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: "Show"; margin-left: auto; font-size: 14px; color: var(--accent); font-weight: 600; }
+details.fold[open] > summary::after { content: "Hide"; }
+details.fold[open] > summary { margin-bottom: 8px; }
+.menu { position: relative; margin-left: auto; }
+.menu > summary { list-style: none; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); border: 1px solid transparent; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary:hover, .menu[open] > summary { background: var(--field); border-color: var(--border); color: var(--text); }
+.menu > summary svg { width: 20px; height: 20px; }
+.menu-panel { position: absolute; right: 0; top: 40px; z-index: 20; min-width: 240px; padding: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); display: grid; gap: 2px; }
+.menu-item { width: 100%; justify-content: flex-start; background: transparent; color: var(--text); border: 0; min-height: 44px; padding: 6px 10px; font-weight: 600; display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; text-align: left; }
+.menu-item:hover { background: var(--field); filter: none; }
+.menu-item svg { grid-row: span 2; align-self: center; }
+.menu-item .hint { grid-column: 2; font-size: 12px; }
+.danger-text { color: var(--bad); }

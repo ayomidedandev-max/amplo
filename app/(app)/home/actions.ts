@@ -1,18 +1,135 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { publishPost } from "@/lib/publisher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 
+/** Finds a post in the person's workspace (checked through RLS) or returns null. */
+async function ownPost(id: string) {
+  const { org } = await requireWorkspace();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("posts")
+    .select("id, organization_id, caption, status, deleted_at")
+    .eq("id", id)
+    .eq("organization_id", org.id)
+    .maybeSingle();
+  return data ? { post: data, supabase } : null;
+}
+
+const refresh = () => revalidatePath("/home");
+
 /** Cancels a scheduled post that hasn't gone out yet. */
 export async function cancelScheduledPost(formData: FormData) {
-  const { org } = await requireWorkspace();
-  const id = String(formData.get("post_id") || "");
-  // Check through RLS that this post belongs to the person's workspace.
-  const supabase = await createClient();
-  const { data: post } = await supabase.from("posts").select("id").eq("id", id).eq("organization_id", org.id).maybeSingle();
-  if (!post) return;
-  await createAdminClient().from("posts").delete().eq("id", id).eq("status", "scheduled");
-  revalidatePath("/home");
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found) return;
+  await createAdminClient().from("posts").delete().eq("id", found.post.id).eq("status", "scheduled");
+  refresh();
+}
+
+/** Hides a post from Recent posts. It stays in Archived for good. */
+export async function archivePost(formData: FormData) {
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found) return;
+  await found.supabase.from("posts").update({ archived_at: new Date().toISOString() }).eq("id", found.post.id);
+  refresh();
+}
+
+export async function unarchivePost(formData: FormData) {
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found) return;
+  await found.supabase.from("posts").update({ archived_at: null }).eq("id", found.post.id);
+  refresh();
+}
+
+/** Moves a post to "Recently deleted" (removed for good after 7 days). Doesn't touch Instagram. */
+export async function deletePost(formData: FormData) {
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found) return;
+  await found.supabase
+    .from("posts")
+    .update({ deleted_at: new Date().toISOString(), deleted_reason: "user" })
+    .eq("id", found.post.id);
+  refresh();
+}
+
+/** Brings a post back from "Recently deleted". */
+export async function restorePost(formData: FormData) {
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found) return;
+  await found.supabase.from("posts").update({ deleted_at: null, deleted_reason: null }).eq("id", found.post.id);
+  refresh();
+}
+
+/** Removes a post from Stack right away instead of waiting 7 days. */
+export async function deletePostNow(formData: FormData) {
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found || !found.post.deleted_at) return;
+  const admin = createAdminClient();
+  const { data: media } = await admin.from("media").select("storage_path").eq("post_id", found.post.id);
+  const paths = (media ?? []).map((m) => m.storage_path as string);
+  const { data: shared } = paths.length
+    ? await admin.from("media").select("storage_path").in("storage_path", paths).neq("post_id", found.post.id)
+    : { data: [] };
+  const keep = new Set((shared ?? []).map((m) => m.storage_path));
+  const toDelete = paths.filter((x) => !keep.has(x));
+  if (toDelete.length) await admin.storage.from("media").remove(toDelete);
+  await admin.from("media").delete().eq("post_id", found.post.id);
+  await admin.from("posts").delete().eq("id", found.post.id);
+  refresh();
+}
+
+/**
+ * Republishes a post as a brand-new post (same photos and caption).
+ * Instagram can't undelete posts through its API; this is the closest thing.
+ */
+export async function postAgain(formData: FormData) {
+  const found = await ownPost(String(formData.get("post_id") || ""));
+  if (!found) return;
+  const { user, org } = await requireWorkspace();
+  const admin = createAdminClient();
+  const [{ data: media }, { data: variants }] = await Promise.all([
+    admin.from("media").select("*").eq("post_id", found.post.id).order("position"),
+    admin.from("post_variants").select("social_account_id, social_accounts(status)").eq("post_id", found.post.id),
+  ]);
+  const accounts = (variants ?? [])
+    .filter((v) => {
+      const a = Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts;
+      return (a as { status?: string } | null)?.status === "connected";
+    })
+    .map((v) => v.social_account_id as string);
+  if (!media?.length || accounts.length === 0) return;
+
+  const { data: copy } = await found.supabase
+    .from("posts")
+    .insert({ organization_id: org.id, created_by: user.id, caption: found.post.caption, status: "publishing" })
+    .select("id")
+    .single();
+  if (!copy) return;
+  await admin.from("media").insert(
+    media.map((m) => ({
+      organization_id: org.id,
+      post_id: copy.id,
+      storage_path: m.storage_path,
+      public_url: m.public_url,
+      mime_type: m.mime_type,
+      width: m.width,
+      height: m.height,
+      bytes: m.bytes,
+      position: m.position,
+      created_by: user.id,
+    })),
+  );
+  await admin
+    .from("post_variants")
+    .insert(accounts.map((id) => ({ post_id: copy.id, social_account_id: id, status: "pending" })));
+  await publishPost(copy.id);
+  // The old copy has served its purpose.
+  await found.supabase
+    .from("posts")
+    .update({ deleted_at: new Date().toISOString(), deleted_reason: "user" })
+    .eq("id", found.post.id);
+  refresh();
 }

@@ -91,9 +91,12 @@ async function setUpTimer(client) {
     body := '{}'::jsonb,
     timeout_milliseconds := 60000
   )`;
+  const syncCommand = command.replace("/api/cron/publish", "/api/cron/sync");
   try {
     await client.query("select cron.schedule($1, $2, $3)", ["stack-publish-due", "* * * * *", command]);
     console.log("[migrate] Scheduled posting timer is running every minute.");
+    await client.query("select cron.schedule($1, $2, $3)", ["stack-sync", "*/15 * * * *", syncCommand]);
+    console.log("[migrate] Post check (deleted on Instagram, 7-day cleanup) runs every 15 minutes.");
   } catch (err) {
     console.warn(`[migrate] Could not set up the scheduled posting timer: ${err.message}`);
   }

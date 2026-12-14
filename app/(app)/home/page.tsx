@@ -1,13 +1,41 @@
 import Link from "next/link";
-import { CalendarPlus, ExternalLink, Link2, Plus, RotateCcw, X } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  CalendarPlus,
+  ExternalLink,
+  Link2,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
-import { cancelScheduledPost } from "./actions";
+import {
+  archivePost,
+  cancelScheduledPost,
+  deletePost,
+  deletePostNow,
+  postAgain,
+  restorePost,
+  unarchivePost,
+} from "./actions";
 
 export const metadata = { title: "Home · Stack" };
+// "Post again" publishes right away and waits for Instagram.
+export const maxDuration = 60;
 
-type Variant = { social_account_id: string; status: string; permalink: string | null; error: string | null };
+type Variant = {
+  social_account_id: string;
+  status: string;
+  permalink: string | null;
+  error: string | null;
+  removed_on_platform_at: string | null;
+};
 type Post = {
   id: string;
   caption: string;
@@ -15,6 +43,9 @@ type Post = {
   created_at: string;
   published_at: string | null;
   scheduled_at: string | null;
+  archived_at: string | null;
+  deleted_at: string | null;
+  deleted_reason: string | null;
   post_variants: Variant[];
   media: { public_url: string; position: number }[];
 };
@@ -33,7 +64,9 @@ function daysAgoIso(days: number) {
 }
 
 function greeting(timeZone: string) {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date()));
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date()),
+  );
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
@@ -50,21 +83,37 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
   const select =
-    "id, caption, status, created_at, published_at, scheduled_at, post_variants(social_account_id, status, permalink, error), media(public_url, position)";
+    "id, caption, status, created_at, published_at, scheduled_at, archived_at, deleted_at, deleted_reason, post_variants(social_account_id, status, permalink, error, removed_on_platform_at), media(public_url, position)";
   const weekAgo = daysAgoIso(7);
 
-  const [{ data: accounts }, { data: upcoming }, { data: recent }, { data: failed }] = await Promise.all([
+  const [
+    { data: accounts },
+    { data: upcoming },
+    { data: recent },
+    { data: failed },
+    { data: archived },
+    { data: deleted },
+  ] = await Promise.all([
     supabase
       .from("social_account_summaries")
       .select("id, platform, username, status")
       .eq("organization_id", org.id)
       .order("created_at"),
-    supabase.from("posts").select(select).eq("organization_id", org.id).eq("status", "scheduled").order("scheduled_at").limit(10),
+    supabase
+      .from("posts")
+      .select(select)
+      .eq("organization_id", org.id)
+      .eq("status", "scheduled")
+      .is("deleted_at", null)
+      .order("scheduled_at")
+      .limit(10),
     supabase
       .from("posts")
       .select(select)
       .eq("organization_id", org.id)
       .in("status", ["published", "partially_published", "publishing"])
+      .is("archived_at", null)
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(10),
     supabase
@@ -72,40 +121,67 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .select(select)
       .eq("organization_id", org.id)
       .in("status", ["failed", "partially_published"])
+      .is("deleted_at", null)
+      .is("archived_at", null)
       .gte("updated_at", weekAgo)
       .order("updated_at", { ascending: false })
       .limit(5),
+    supabase
+      .from("posts")
+      .select(select)
+      .eq("organization_id", org.id)
+      .not("archived_at", "is", null)
+      .is("deleted_at", null)
+      .order("archived_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("posts")
+      .select(select)
+      .eq("organization_id", org.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(20),
   ]);
 
   const usernames = new Map((accounts ?? []).map((a) => [a.id as string, a.username as string]));
+  const removedOnPlatform = (p: Post) => p.post_variants.some((v) => v.removed_on_platform_at);
   const cover = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0]?.public_url;
-  const handles = (p: Post) => p.post_variants.map((v) => "@" + (usernames.get(v.social_account_id) ?? "account")).join(", ");
+  const handles = (p: Post) =>
+    p.post_variants.map((v) => "@" + (usernames.get(v.social_account_id) ?? "account")).join(", ");
   const hasAccounts = (accounts?.length ?? 0) > 0;
   const name = (user.email ?? "").split("@")[0];
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: org.timezone });
+  const today = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: org.timezone,
+  });
 
   const attention = (where: "side" | "mobile-only") =>
     failed && failed.length > 0 ? (
-
-            <section className={`card attention stack-sm ${where}`}>
-              <h2>Needs attention</h2>
-              {(failed as unknown as Post[]).map((p) => {
-                const err = p.post_variants.find((v) => v.status === "failed")?.error;
-                return (
-                  <div key={p.id} className="stack-sm" style={{ gap: 4 }}>
-                    <b className="small">
-                      {STATUS_LABEL[p.status]} · {formatInZone(p.scheduled_at ?? p.created_at, org.timezone)}
-                    </b>
-                    <p className="small muted caption">{p.caption || "No caption"}</p>
-                    {err && <p className="small" style={{ color: "var(--bad)" }}>{err}</p>}
-                  </div>
-                );
-              })}
-              <Link href="/compose" className="button small secondary" style={{ justifySelf: "start" }}>
-                <RotateCcw aria-hidden="true" />
-                Write it again
-              </Link>
-            </section>
+      <section className={`card attention stack-sm ${where}`}>
+        <h2>Needs attention</h2>
+        {(failed as unknown as Post[]).map((p) => {
+          const err = p.post_variants.find((v) => v.status === "failed")?.error;
+          return (
+            <div key={p.id} className="stack-sm" style={{ gap: 4 }}>
+              <b className="small">
+                {STATUS_LABEL[p.status]} · {formatInZone(p.scheduled_at ?? p.created_at, org.timezone)}
+              </b>
+              <p className="small muted caption">{p.caption || "No caption"}</p>
+              {err && (
+                <p className="small" style={{ color: "var(--bad)" }}>
+                  {err}
+                </p>
+              )}
+            </div>
+          );
+        })}
+        <Link href="/compose" className="button small secondary" style={{ justifySelf: "start" }}>
+          <RotateCcw aria-hidden="true" />
+          Write it again
+        </Link>
+      </section>
     ) : null;
 
   return (
@@ -226,14 +302,20 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                       <div className="item-body">
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                         <div className="meta">
-                          <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+                          {removedOnPlatform(p) ? (
+                            <span className="pill failed">Deleted on Instagram</span>
+                          ) : (
+                            <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+                          )}
                           <span>{handles(p)}</span>
-                          {link && (
+                          {link && !removedOnPlatform(p) && (
                             <a href={link} target="_blank" rel="noreferrer" className="button secondary small">
-                              <ExternalLink aria-hidden="true" />
                               View on Instagram
+                              <ExternalLink aria-hidden="true" />
                             </a>
                           )}
+                          {removedOnPlatform(p) && <PostAgainButton id={p.id} />}
+                          <PostMenu id={p.id} />
                         </div>
                       </div>
                     </li>
@@ -242,6 +324,92 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               </ul>
             )}
           </section>
+
+          {deleted && deleted.length > 0 && (
+            <details className="card fold">
+              <summary>
+                <h2>Recently deleted</h2>
+                <span className="pill">{deleted.length}</span>
+              </summary>
+              <p className="small muted">Posts here are removed from Stack for good after 7 days.</p>
+              <ul className="list">
+                {(deleted as unknown as Post[]).map((p) => (
+                  <li key={p.id}>
+                    {cover(p) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="thumb" src={cover(p)} alt="" />
+                    ) : (
+                      <span className="thumb" />
+                    )}
+                    <div className="item-body">
+                      <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
+                      <div className="meta">
+                        <span className="pill failed">
+                          {p.deleted_reason === "platform" ? "Deleted on Instagram" : "Deleted in Stack"}
+                        </span>
+                        <span>{daysLeft(p.deleted_at!)}</span>
+                      </div>
+                      <div className="row-start">
+                        <form action={restorePost}>
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="secondary small">
+                            Restore
+                            <Undo2 aria-hidden="true" />
+                          </button>
+                        </form>
+                        {p.media.length > 0 && <PostAgainButton id={p.id} />}
+                        <form action={deletePostNow}>
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="ghost small">
+                            Delete now
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {archived && archived.length > 0 && (
+            <details className="card fold">
+              <summary>
+                <h2>Archived</h2>
+                <span className="pill">{archived.length}</span>
+              </summary>
+              <ul className="list">
+                {(archived as unknown as Post[]).map((p) => (
+                  <li key={p.id}>
+                    {cover(p) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="thumb" src={cover(p)} alt="" />
+                    ) : (
+                      <span className="thumb" />
+                    )}
+                    <div className="item-body">
+                      <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
+                      <div className="row-start">
+                        <form action={unarchivePost}>
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="secondary small">
+                            Move back to Recent
+                            <ArchiveRestore aria-hidden="true" />
+                          </button>
+                        </form>
+                        <form action={deletePost}>
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="ghost small">
+                            Delete
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
 
         <div className="stack">
@@ -277,7 +445,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 
           <section className="card stack-sm">
             <h2>Event campaigns</h2>
-            <p className="small muted">Turn one event into a full run of posts: announcement, countdown, day-of and recap.</p>
+            <p className="small muted">
+              Turn one event into a full run of posts: announcement, countdown, day-of and recap.
+            </p>
             <span className="pill" style={{ justifySelf: "start" }}>
               Coming soon
             </span>
@@ -285,5 +455,51 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         </div>
       </div>
     </div>
+  );
+}
+
+function daysLeft(deletedAt: string) {
+  const left = Math.ceil((new Date(deletedAt).getTime() + 7 * 864e5 - Date.now()) / 864e5);
+  return left <= 1 ? "Removed for good within a day" : `Removed for good in ${left} days`;
+}
+
+function PostAgainButton({ id }: { id: string }) {
+  return (
+    <form action={postAgain}>
+      <input type="hidden" name="post_id" value={id} />
+      <button type="submit" className="secondary small" title="Publishes the same photos and caption as a new post">
+        Post again
+        <RotateCcw aria-hidden="true" />
+      </button>
+    </form>
+  );
+}
+
+/** "⋯" menu on each recent post: Archive or Delete (Stack only; Instagram isn't touched). */
+function PostMenu({ id }: { id: string }) {
+  return (
+    <details className="menu">
+      <summary aria-label="More actions">
+        <MoreHorizontal aria-hidden="true" />
+      </summary>
+      <div className="menu-panel" role="menu">
+        <form action={archivePost}>
+          <input type="hidden" name="post_id" value={id} />
+          <button type="submit" role="menuitem" className="menu-item">
+            <Archive aria-hidden="true" />
+            Archive
+            <span className="hint">Hide it, keep it</span>
+          </button>
+        </form>
+        <form action={deletePost}>
+          <input type="hidden" name="post_id" value={id} />
+          <button type="submit" role="menuitem" className="menu-item danger-text">
+            <Trash2 aria-hidden="true" />
+            Delete from Stack
+            <span className="hint">Kept 7 days. Instagram isn&apos;t changed.</span>
+          </button>
+        </form>
+      </div>
+    </details>
   );
 }

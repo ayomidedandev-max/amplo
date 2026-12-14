@@ -164,3 +164,20 @@ export async function publishCarousel(opts: {
   await waitUntilReady(carousel.id, accessToken);
   return publishContainer(igUserId, carousel.id, accessToken);
 }
+
+/** Does this published post still exist on Instagram? null = couldn't tell (e.g. token problem). */
+export async function instagramMediaExists(mediaId: string, accessToken: string): Promise<boolean | null> {
+  try {
+    await graphGet<{ id: string }>(mediaId, { fields: "id", access_token: accessToken });
+    return true;
+  } catch (err) {
+    const e = (
+      err instanceof MetaError
+        ? (err.details as { error?: { code?: number; error_subcode?: number; message?: string } })
+        : null
+    )?.error;
+    // Code 100 / subcode 33: "Object with ID ... does not exist" → the post was deleted.
+    if (e && e.code === 100 && (e.error_subcode === 33 || /does not exist/i.test(e.message ?? ""))) return false;
+    return null;
+  }
+}
