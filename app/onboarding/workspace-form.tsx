@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useActionState } from "react";
 import { createWorkspace, type WorkspaceState } from "./actions";
 
@@ -18,7 +19,7 @@ export function WorkspaceForm() {
       </label>
       <label className="field">
         What does your organization do?
-        <span className="hint">Helps Stack suggest post ideas later</span>
+        <span className="hint">Helps {APP_NAME} suggest post ideas later</span>
         <select name="kind" defaultValue="student_association">
           <option value="student_association">Student association or club</option>
           <option value="faith_group">Faith group</option>

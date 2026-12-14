@@ -1,9 +1,10 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
 import { OnboardShell } from "@/components/onboard-shell";
 import { requireWorkspace } from "@/lib/workspace";
 
-export const metadata = { title: "Connect Instagram · Stack" };
+export const metadata = { title: "Connect Instagram" };
 
 export default async function Connect({ searchParams }: PageProps<"/onboarding/connect">) {
   const { org } = await requireWorkspace();
@@ -14,7 +15,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
       <div className="stack-sm">
         <p className="eyebrow desktop-only">Step 3 of 3</p>
         <h1>Connect your Instagram</h1>
-        <p className="muted">Stack posts for you. We never see your password, and you can disconnect at any time.</p>
+        <p className="muted">{APP_NAME} posts for you. We never see your password, and you can disconnect at any time.</p>
       </div>
       {error && <p className="notice error">{error}</p>}
       {org.role !== "admin" && (

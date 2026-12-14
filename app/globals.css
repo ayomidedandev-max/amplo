@@ -322,3 +322,7 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .menu-item .hint { grid-column: 2; font-size: 12px; }
 .danger-text { color: var(--bad); }
 .invite-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+
+.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.button.google { font-weight: 600; }

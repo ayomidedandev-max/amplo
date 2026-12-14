@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -14,11 +15,11 @@ export default async function Landing() {
       <div className="auth-card">
         <div className="stack-sm">
           <span className="brand-name" style={{ fontSize: 22 }}>
-            Stack
+            {APP_NAME}
           </span>
           <h1>Write once. Post everywhere.</h1>
           <p className="muted">
-            Social media made simple for student associations. Plan your posts, schedule them, and let Stack publish
+            Social media made simple for student associations. Plan your posts, schedule them, and let {APP_NAME} publish
             for you.
           </p>
         </div>

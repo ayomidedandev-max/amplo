@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
@@ -179,7 +180,7 @@ export function ComposeForm({
           </h1>
           {state.status === "scheduled" ? (
             <p className="notice success">
-              Stack will post it on {state.when} ({timeZone}).
+              {APP_NAME} will post it on {state.when} ({timeZone}).
             </p>
           ) : (
             <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>

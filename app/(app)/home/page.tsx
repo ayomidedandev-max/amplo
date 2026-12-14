@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import {
   Archive,
@@ -26,7 +27,7 @@ import {
   unarchivePost,
 } from "./actions";
 
-export const metadata = { title: "Home · Stack" };
+export const metadata = { title: "Home" };
 // "Post again" publishes right away and waits for Instagram.
 export const maxDuration = 60;
 
@@ -236,7 +237,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               )}
             </div>
             {!upcoming || upcoming.length === 0 ? (
-              <p className="empty">Nothing scheduled yet. Plan your next post and Stack will publish it for you.</p>
+              <p className="empty">Nothing scheduled yet. Plan your next post and {APP_NAME} will publish it for you.</p>
             ) : (
               <ul className="list">
                 {(upcoming as unknown as Post[]).map((p) => {
@@ -336,7 +337,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                 <h2>Recently deleted</h2>
                 <span className="pill">{deleted.length}</span>
               </summary>
-              <p className="small muted">Posts here are removed from Stack for good after 7 days.</p>
+              <p className="small muted">Posts here are removed from {APP_NAME} for good after 7 days.</p>
               <ul className="list">
                 {(deleted as unknown as Post[]).map((p) => (
                   <li key={p.id}>
@@ -350,7 +351,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                       <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                       <div className="meta">
                         <span className="pill failed">
-                          {p.deleted_reason === "platform" ? "Deleted on Instagram" : "Deleted in Stack"}
+                          {p.deleted_reason === "platform" ? "Deleted on Instagram" : `Deleted in ${APP_NAME}`}
                         </span>
                         <span>{daysLeft(p.deleted_at!)}</span>
                       </div>
@@ -500,7 +501,7 @@ function PostMenu({ id }: { id: string }) {
           <input type="hidden" name="post_id" value={id} />
           <button type="submit" role="menuitem" className="menu-item danger-text">
             <Trash2 aria-hidden="true" />
-            Delete from Stack
+            Delete from {APP_NAME}
             <span className="hint">Kept 7 days. Instagram isn&apos;t changed.</span>
           </button>
         </form>

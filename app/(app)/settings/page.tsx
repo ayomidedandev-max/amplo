@@ -7,7 +7,7 @@ import { disconnectAccount } from "./actions";
 import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
 import { changeRole, leaveWorkspace, removeMember, revokeInvite, switchWorkspace } from "./team-actions";
 
-export const metadata = { title: "Settings · Stack" };
+export const metadata = { title: "Settings" };
 
 const KIND: Record<string, string> = {
   student_association: "Student association or club",

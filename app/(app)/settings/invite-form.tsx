@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { Check, Copy, MessageCircle, Send } from "lucide-react";
 import { useActionState, useState } from "react";
 import { createInvite, type InviteState } from "./team-actions";
@@ -23,7 +24,7 @@ export function CopyLink({ link, compact }: { link: string; compact?: boolean })
 }
 
 export function WhatsAppShare({ link, workspace }: { link: string; workspace: string }) {
-  const text = `You're invited to join ${workspace} on Stack. Open this link to accept: ${link}`;
+  const text = `You're invited to join ${workspace} on ${APP_NAME}. Open this link to accept: ${link}`;
   return (
     <a
       className="button secondary small"

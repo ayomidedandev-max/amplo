@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { SidebarNav, TabBar } from "@/components/nav";
@@ -15,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </span>
           <span>
             <span className="brand-name" style={{ display: "block" }}>
-              Stack
+              {APP_NAME}
             </span>
             <span className="brand-sub" style={{ display: "block" }}>
               {org.name}
@@ -48,7 +49,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <span className="avatar square" aria-hidden="true">
               {initial}
             </span>
-            <span className="brand-name">Stack</span>
+            <span className="brand-name">{APP_NAME}</span>
           </Link>
           <span className="small muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {org.name}

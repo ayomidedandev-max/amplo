@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { ComposeForm, type ComposeInitial } from "./compose-form";
 
-export const metadata = { title: "New post · Stack" };
+export const metadata = { title: "New post" };
 // Publishing waits for Instagram to process the photo.
 export const maxDuration = 60;
 

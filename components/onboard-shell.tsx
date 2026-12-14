@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 
 const STEPS = ["Create account", "Set up your workspace", "Connect Instagram"];
@@ -8,7 +9,7 @@ export function OnboardShell({ step, back, children }: { step: 2 | 3; back?: str
     <div className="onboard">
       <aside className="steps">
         <div className="brand-name" style={{ fontSize: 22 }}>
-          Stack
+          {APP_NAME}
         </div>
         <div className="stack-sm" style={{ gap: 2 }}>
           <span className="small muted">Getting set up</span>
@@ -37,7 +38,7 @@ export function OnboardShell({ step, back, children }: { step: 2 | 3; back?: str
               Back
             </Link>
           ) : (
-            <span className="brand-name">Stack</span>
+            <span className="brand-name">{APP_NAME}</span>
           )}
           <span className="small muted">
             Step {step} of {STEPS.length}

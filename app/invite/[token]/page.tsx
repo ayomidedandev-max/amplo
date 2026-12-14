@@ -1,9 +1,10 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUser, listWorkspaces, setActiveWorkspace } from "@/lib/workspace";
 
-export const metadata = { title: "Join a workspace · Stack" };
+export const metadata = { title: "Join a workspace" };
 
 async function loadInvite(token: string) {
   const admin = createAdminClient();
@@ -56,7 +57,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
     <main className="auth">
       <div className="auth-card">
         <span className="brand-name" style={{ fontSize: 22 }}>
-          Stack
+          {APP_NAME}
         </span>
         {children}
       </div>
@@ -77,7 +78,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
         <h1>Already accepted</h1>
         <p className="muted">This invite has been used.</p>
         <Link className="button" href="/home" style={{ justifySelf: "start" }}>
-          Go to Stack
+          Go to {APP_NAME}
         </Link>
       </section>,
     );
@@ -112,7 +113,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
           Sign in to accept
         </Link>
         <p className="small muted" style={{ textAlign: "center" }}>
-          New to Stack? Signing in creates your account.
+          New to {APP_NAME}? Signing in creates your account.
         </p>
       </>,
     );
