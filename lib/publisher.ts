@@ -297,7 +297,7 @@ export async function finishProcessing(limit = 10) {
       if (!account || !v.external_container_id) throw new Error("This account is no longer connected.");
       if (account.platform === "tiktok") {
         const st = await getTikTokPostStatus(await tiktokAccessToken(account), v.external_container_id);
-        if (st.status === "PUBLISH_COMPLETE") {
+        if (st.status === "PUBLISH_COMPLETE" || st.status === "SEND_TO_USER_INBOX") {
           const id = st.publicaly_available_post_id?.[0];
           await markPublished(v.id, {
             mediaId: String(id ?? v.external_container_id),

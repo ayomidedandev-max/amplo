@@ -11,6 +11,8 @@ const PRIVACY_LABEL: Record<string, string> = {
 };
 
 export type TikTokInitial = {
+  mode?: "direct" | "draft";
+  auto_add_music?: boolean;
   privacy_level: string;
   disable_comment: boolean;
   disable_duet: boolean;
@@ -21,11 +23,13 @@ export type TikTokInitial = {
 export function TikTokPanel({
   accountId,
   hasVideo,
+  hasPhotos,
   videoSeconds,
   initial,
 }: {
   accountId: string;
   hasVideo: boolean;
+  hasPhotos: boolean;
   videoSeconds: number;
   initial?: TikTokInitial;
 }) {
@@ -35,6 +39,8 @@ export function TikTokPanel({
   const [duet, setDuet] = useState(initial ? !initial.disable_duet : false);
   const [stitch, setStitch] = useState(initial ? !initial.disable_stitch : false);
   const [consent, setConsent] = useState(false);
+  const [mode, setMode] = useState<"direct" | "draft">(initial?.mode ?? "direct");
+  const [music, setMusic] = useState(initial?.auto_add_music ?? false);
 
   useEffect(() => {
     let live = true;
@@ -51,97 +57,153 @@ export function TikTokPanel({
   return (
     <div className="stack-sm ig-extras">
       <span className="small muted">TikTok · posting as {info.nickname}</span>
-      <label className="field">
-        Who can see this?
-        <select name="tt_privacy" required value={privacy} onChange={(e) => setPrivacy(e.target.value)}>
-          <option value="" disabled>
-            Choose…
-          </option>
-          {info.privacyOptions.map((o) => (
-            <option key={o} value={o}>
-              {PRIVACY_LABEL[o] ?? o}
-            </option>
-          ))}
-        </select>
-        {info.privacyOptions.length === 1 && info.privacyOptions[0] === "SELF_ONLY" && (
-          <span className="hint">
-            Until TikTok approves Stack, posts can only be private. Your TikTok account must also be set to private.
-          </span>
-        )}
-      </label>
-      <div className="field">
-        <span>Allow people to</span>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ padding: 0, marginBottom: 6 }}>How should it go to TikTok?</legend>
         <label className="check-row">
           <input
-            type="checkbox"
-            name="tt_comment"
-            value="1"
-            checked={comment && !info.commentDisabled}
-            disabled={info.commentDisabled}
-            onChange={(e) => setComment(e.target.checked)}
+            type="radio"
+            name="tt_mode"
+            value="direct"
+            checked={mode === "direct"}
+            onChange={() => setMode("direct")}
           />
           <span>
-            Comment{info.commentDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+            <b>Post it</b>
+            <span className="hint" style={{ display: "block" }}>
+              {hasPhotos
+                ? "Goes live on TikTok. Photos post with no sound unless you let TikTok pick one."
+                : "Goes live on TikTok with the video's own sound."}
+            </span>
           </span>
         </label>
-        {hasVideo && (
-          <>
+        <label className="check-row">
+          <input
+            type="radio"
+            name="tt_mode"
+            value="draft"
+            checked={mode === "draft"}
+            onChange={() => setMode("draft")}
+          />
+          <span>
+            <b>Send to my TikTok drafts</b>
+            <span className="hint" style={{ display: "block" }}>
+              TikTok sends you a notification. Open it in the TikTok app to choose a sound and other effects, then post.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+      {mode === "direct" && (
+        <>
+          <label className="field">
+            Who can see this?
+            <select name="tt_privacy" required value={privacy} onChange={(e) => setPrivacy(e.target.value)}>
+              <option value="" disabled>
+                Choose…
+              </option>
+              {info.privacyOptions.map((o) => (
+                <option key={o} value={o}>
+                  {PRIVACY_LABEL[o] ?? o}
+                </option>
+              ))}
+            </select>
+            {info.privacyOptions.length === 1 && info.privacyOptions[0] === "SELF_ONLY" && (
+              <span className="hint">
+                Until TikTok approves Stack, posts can only be private. Your TikTok account must also be set to private.
+              </span>
+            )}
+          </label>
+          <div className="field">
+            <span>Allow people to</span>
             <label className="check-row">
               <input
                 type="checkbox"
-                name="tt_duet"
+                name="tt_comment"
                 value="1"
-                checked={duet && !info.duetDisabled}
-                disabled={info.duetDisabled}
-                onChange={(e) => setDuet(e.target.checked)}
+                checked={comment && !info.commentDisabled}
+                disabled={info.commentDisabled}
+                onChange={(e) => setComment(e.target.checked)}
               />
               <span>
-                Duet{info.duetDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                Comment{info.commentDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
               </span>
             </label>
+            {hasVideo && (
+              <>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    name="tt_duet"
+                    value="1"
+                    checked={duet && !info.duetDisabled}
+                    disabled={info.duetDisabled}
+                    onChange={(e) => setDuet(e.target.checked)}
+                  />
+                  <span>
+                    Duet{info.duetDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                  </span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    name="tt_stitch"
+                    value="1"
+                    checked={stitch && !info.stitchDisabled}
+                    disabled={info.stitchDisabled}
+                    onChange={(e) => setStitch(e.target.checked)}
+                  />
+                  <span>
+                    Stitch{info.stitchDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                  </span>
+                </label>
+              </>
+            )}
+          </div>
+          {hasPhotos && (
             <label className="check-row">
               <input
                 type="checkbox"
-                name="tt_stitch"
+                name="tt_music"
                 value="1"
-                checked={stitch && !info.stitchDisabled}
-                disabled={info.stitchDisabled}
-                onChange={(e) => setStitch(e.target.checked)}
+                checked={music}
+                onChange={(e) => setMusic(e.target.checked)}
               />
               <span>
-                Stitch{info.stitchDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                Let TikTok add a suggested sound
+                <span className="hint" style={{ display: "block" }}>
+                  You can&apos;t change it after posting. For your own choice, send to drafts instead.
+                </span>
               </span>
             </label>
-          </>
-        )}
-      </div>
-      {tooLong && (
-        <p className="notice error">
-          This TikTok account can post videos up to {Math.floor(info.maxVideoSeconds / 60)} min{" "}
-          {info.maxVideoSeconds % 60 ? `${info.maxVideoSeconds % 60} s` : ""}. Trim the video or untick TikTok.
-        </p>
+          )}
+          {tooLong && (
+            <p className="notice error">
+              This TikTok account can post videos up to {Math.floor(info.maxVideoSeconds / 60)} min{" "}
+              {info.maxVideoSeconds % 60 ? `${info.maxVideoSeconds % 60} s` : ""}. Trim the video or untick TikTok.
+            </p>
+          )}
+          <label className="check-row">
+            <input
+              type="checkbox"
+              name="tt_consent"
+              value="1"
+              required
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            <span className="small">
+              By posting, you agree to TikTok&apos;s{" "}
+              <a
+                href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Music Usage Confirmation
+              </a>
+              . After you post, it can take a few minutes to appear on your TikTok profile.
+            </span>
+          </label>
+        </>
       )}
-      <label className="check-row">
-        <input
-          type="checkbox"
-          name="tt_consent"
-          value="1"
-          required
-          checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
-        />
-        <span className="small">
-          By posting, you agree to TikTok&apos;s{" "}
-          <a
-            href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Music Usage Confirmation
-          </a>
-          . After you post, it can take a few minutes to appear on your TikTok profile.
-        </span>
-      </label>
     </div>
   );
 }

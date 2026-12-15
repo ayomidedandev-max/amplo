@@ -104,14 +104,18 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (collaborators.length > 3) return { status: "error", message: "Instagram allows up to 3 collaborators." };
   if (userTags.length > 20) return { status: "error", message: "Instagram allows up to 20 tagged people." };
   const alsoStory = formData.get("also_story") === "1" && format !== "story";
-  const tiktokSettings = formData.get("tt_privacy")
-    ? {
-        privacy_level: String(formData.get("tt_privacy")),
-        disable_comment: formData.get("tt_comment") !== "1",
-        disable_duet: formData.get("tt_duet") !== "1",
-        disable_stitch: formData.get("tt_stitch") !== "1",
-      }
-    : null;
+  const ttDraft = formData.get("tt_mode") === "draft";
+  const tiktokSettings =
+    formData.get("tt_privacy") || ttDraft
+      ? {
+          mode: (ttDraft ? "draft" : "direct") as "draft" | "direct",
+          auto_add_music: formData.get("tt_music") === "1",
+          privacy_level: String(formData.get("tt_privacy") || ""),
+          disable_comment: formData.get("tt_comment") !== "1",
+          disable_duet: formData.get("tt_duet") !== "1",
+          disable_stitch: formData.get("tt_stitch") !== "1",
+        }
+      : null;
   if (videoRef && !videoRef.startsWith("existing:")) {
     const d = Number(videoMeta?.duration ?? 0);
     if (format === "story" && d > 60)
@@ -151,7 +155,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     if (!tiktokSettings) return { status: "error", message: "Choose who can see the TikTok post." };
     if (uploadPaths.length === 0 && !videoRef)
       return { status: "error", message: "TikTok posts need a video or photos." };
-    if (formData.get("tt_consent") !== "1")
+    if (!ttDraft && formData.get("tt_consent") !== "1")
       return { status: "error", message: "Tick the box agreeing to TikTok's Music Usage Confirmation." };
   }
   if (uploadPaths.length === 0 && !videoRef && accounts.some((a) => a.platform === "instagram"))

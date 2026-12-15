@@ -13,8 +13,8 @@ export class TikTokError extends Error {
   }
 }
 
-// video.upload (send to drafts) isn't used: Stack posts directly, and TikTok asks apps not to request scopes they don't use.
-export const TIKTOK_SCOPES = "user.info.basic,video.publish";
+// video.publish: post directly. video.upload: send to the person's TikTok drafts, so they can add a sound and post in the app.
+export const TIKTOK_SCOPES = "user.info.basic,video.upload,video.publish";
 const API = "https://open.tiktokapis.com/v2";
 
 export function buildTikTokLoginUrl(state: string) {
@@ -123,10 +123,14 @@ export const getCreatorInfo = (accessToken: string) =>
   api<CreatorInfo>("/post/publish/creator_info/query/", accessToken, {});
 
 export type TikTokSettings = {
+  /** "direct": publish now. "draft": send to the TikTok app's drafts to finish there (e.g. pick a sound). */
+  mode?: "direct" | "draft";
   privacy_level: string;
   disable_comment: boolean;
   disable_duet: boolean;
   disable_stitch: boolean;
+  /** Photos only: let TikTok add a suggested sound. */
+  auto_add_music?: boolean;
 };
 
 /** Starts a Direct Post. TikTok downloads the media from Stack's (verified) website, then publishes in the background. */
@@ -144,18 +148,27 @@ export async function startTikTokPost(opts: {
     if (!file.ok) throw new TikTokError("Couldn't read the video to send to TikTok.");
     const bytes = Buffer.from(await file.arrayBuffer());
     const size = bytes.length;
-    const data = await api<{ publish_id: string; upload_url: string }>("/post/publish/video/init/", opts.accessToken, {
-      post_info: {
-        title: opts.caption.slice(0, 2200),
-        privacy_level: settings.privacy_level,
-        disable_comment: settings.disable_comment,
-        disable_duet: settings.disable_duet,
-        disable_stitch: settings.disable_stitch,
-        video_cover_timestamp_ms: 1000,
+    const draft = settings.mode === "draft";
+    const data = await api<{ publish_id: string; upload_url: string }>(
+      draft ? "/post/publish/inbox/video/init/" : "/post/publish/video/init/",
+      opts.accessToken,
+      {
+        ...(draft
+          ? {}
+          : {
+              post_info: {
+                title: opts.caption.slice(0, 2200),
+                privacy_level: settings.privacy_level,
+                disable_comment: settings.disable_comment,
+                disable_duet: settings.disable_duet,
+                disable_stitch: settings.disable_stitch,
+                video_cover_timestamp_ms: 1000,
+              },
+            }),
+        // Stack's videos are at most 50 MB, so one chunk (TikTok allows up to 64 MB per chunk).
+        source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
       },
-      // Stack's videos are at most 50 MB, so one chunk (TikTok allows up to 64 MB per chunk).
-      source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
-    });
+    );
     const put = await fetch(data.upload_url, {
       method: "PUT",
       headers: {
@@ -170,16 +183,21 @@ export async function startTikTokPost(opts: {
   }
   if (opts.imageUrls.length === 0) throw new TikTokError("TikTok posts need a video or at least one photo.");
   const [firstLine, ...rest] = opts.caption.split("\n");
+  const draft = settings.mode === "draft";
   const data = await api<{ publish_id: string }>("/post/publish/content/init/", opts.accessToken, {
     post_info: {
       title: firstLine.slice(0, 90),
       description: (rest.join("\n").trim() || opts.caption).slice(0, 4000),
-      privacy_level: settings.privacy_level,
-      disable_comment: settings.disable_comment,
-      auto_add_music: true,
+      ...(draft
+        ? {}
+        : {
+            privacy_level: settings.privacy_level,
+            disable_comment: settings.disable_comment,
+            auto_add_music: settings.auto_add_music ?? false,
+          }),
     },
     source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: opts.imageUrls.slice(0, 35) },
-    post_mode: "DIRECT_POST",
+    post_mode: draft ? "MEDIA_UPLOAD" : "DIRECT_POST",
     media_type: "PHOTO",
   });
   return data.publish_id;

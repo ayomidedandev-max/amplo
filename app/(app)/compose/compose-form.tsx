@@ -284,7 +284,7 @@ export function ComposeForm({
                   {r.username}:{" "}
                   {r.ok ? (
                     r.processing ? (
-                      "Instagram is processing the video. It usually goes live within a few minutes; you'll get a notification."
+                      "Processing. It usually finishes within a few minutes; you'll get a notification."
                     ) : r.permalink ? (
                       <a href={r.permalink} target="_blank" rel="noreferrer">
                         view post
@@ -560,6 +560,7 @@ export function ComposeForm({
             <TikTokPanel
               accountId={tiktokAccount}
               hasVideo={!!video}
+              hasPhotos={photos.length > 0}
               videoSeconds={video?.duration ?? 0}
               initial={initial?.tiktokSettings ?? null}
             />
