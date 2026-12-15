@@ -325,7 +325,7 @@ export function ComposeForm({
       {initial && <input type="hidden" name="edit_post_id" value={initial.postId} />}
       <div className="compose-grid">
         <section className="card form">
-          <fieldset className="radio-row">
+          <fieldset className="account-picker">
             <legend>Post to</legend>
             {accounts.map((a) => (
               <label key={a.id} className="choice">

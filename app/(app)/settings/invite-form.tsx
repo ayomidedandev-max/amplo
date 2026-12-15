@@ -43,21 +43,23 @@ export function InviteForm({ workspace }: { workspace: string }) {
   return (
     <div className="stack-sm">
       <form action={action} className="invite-form">
-        <label className="field" style={{ flex: "1 1 220px" }}>
+        <label className="field">
           Email
           <input name="email" type="email" required placeholder="teammate@example.com" />
         </label>
-        <label className="field" style={{ flex: "0 1 160px" }}>
-          Role
-          <select name="role" defaultValue="editor">
-            <option value="editor">Editor</option>
-            <option value="admin">Admin</option>
-          </select>
-        </label>
-        <button type="submit" disabled={pending} style={{ alignSelf: "flex-end" }}>
-          {pending ? "Inviting…" : "Invite"}
-          <Send aria-hidden="true" />
-        </button>
+        <div className="field">
+          <label htmlFor="invite-role">Role</label>
+          <div className="input-row">
+            <select id="invite-role" name="role" defaultValue="editor">
+              <option value="editor">Editor</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button type="submit" disabled={pending}>
+              {pending ? "Inviting…" : "Invite"}
+              <Send aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </form>
       <p className="hint">
         Editors can write, schedule and post. Admins can also connect accounts and manage the team.

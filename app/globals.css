@@ -1532,10 +1532,8 @@ details.fold[open] > summary {
   color: var(--bad);
 }
 .invite-form {
-  display: flex;
+  display: grid;
   gap: 12px;
-  flex-wrap: wrap;
-  align-items: flex-end;
 }
 
 .divider {
@@ -2102,3 +2100,14 @@ details.fold[open] > summary {
   height: 100%;
   object-fit: cover;
 }
+
+/* An input with its button on the same line, both the same height */
+.input-row { display: flex; gap: 8px; align-items: stretch; }
+.input-row > input, .input-row > select { flex: 1; min-width: 0; }
+.input-row > button { flex: none; min-height: 48px; }
+.input-row > input, .input-row > select { min-height: 48px; }
+
+/* Composer: accounts to post to, one per line */
+.account-picker { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.account-picker legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.account-picker .choice { display: flex; width: 100%; box-sizing: border-box; border-radius: var(--radius-btn); min-height: 56px; padding: 8px 14px; gap: 12px; }
