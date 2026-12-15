@@ -26,7 +26,7 @@ export default async function Account() {
     avatar_url?: string;
     picture?: string;
   };
-  const name = meta.full_name || meta.name || null;
+  const name = chosenName(user);
   const picture = meta.avatar_url || meta.picture || null;
   const viaGoogle = (user.app_metadata?.providers as string[] | undefined)?.includes("google");
 

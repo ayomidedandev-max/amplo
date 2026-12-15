@@ -125,11 +125,14 @@ export async function publishImage(opts: {
   igUserId: string;
   imageUrl: string;
   caption: string;
+  tagging?: Tagging;
 }): Promise<{ mediaId: string; permalink: string | null }> {
-  const { accessToken, igUserId, imageUrl, caption } = opts;
+  const { accessToken, igUserId, imageUrl, caption, tagging } = opts;
   const container = await graphPost<{ id: string }>(`${igUserId}/media`, {
     image_url: imageUrl,
     caption,
+    ...photoTags(tagging?.tags),
+    ...collab(tagging?.collaborators),
     access_token: accessToken,
   });
   await waitUntilReady(container.id, accessToken);
@@ -144,11 +147,37 @@ export async function getInstagramProfile(igUserId: string, accessToken: string)
   });
 }
 
+export type Tagging = { collaborators?: string[]; tags?: string[] };
+
+/** Instagram wants photo tags placed on the picture: spread them down the middle so they don't overlap. */
+function photoTags(tags: string[] = []): Record<string, string> {
+  if (!tags.length) return {};
+  return {
+    user_tags: JSON.stringify(
+      tags.slice(0, 20).map((username, i) => ({
+        username,
+        x: 0.5,
+        y: Math.min(0.9, 0.15 + (i * 0.7) / Math.max(1, tags.length - 1)),
+      })),
+    ),
+  };
+}
+const videoTags = (tags: string[] = []): Record<string, string> =>
+  tags.length ? { user_tags: JSON.stringify(tags.slice(0, 20).map((username) => ({ username }))) } : {};
+const collab = (c: string[] = []): Record<string, string> =>
+  c.length ? { collaborators: JSON.stringify(c.slice(0, 3)) } : {};
+
 /** Publishes one photo as a Story (Stories ignore captions). */
-export async function publishStoryImage(opts: { accessToken: string; igUserId: string; imageUrl: string }) {
+export async function publishStoryImage(opts: {
+  accessToken: string;
+  igUserId: string;
+  imageUrl: string;
+  tags?: string[];
+}) {
   const container = await graphPost<{ id: string }>(`${opts.igUserId}/media`, {
     media_type: "STORIES",
     image_url: opts.imageUrl,
+    ...photoTags(opts.tags),
     access_token: opts.accessToken,
   });
   await waitUntilReady(container.id, opts.accessToken);
@@ -166,11 +195,15 @@ export async function createVideoContainer(opts: {
   caption: string;
   as: "REELS" | "STORIES";
   coverUrl?: string | null;
+  tagging?: Tagging;
 }) {
   const container = await graphPost<{ id: string }>(`${opts.igUserId}/media`, {
     media_type: opts.as,
     video_url: opts.videoUrl,
-    ...(opts.as === "REELS" ? { caption: opts.caption, share_to_feed: "true" } : {}),
+    ...(opts.as === "REELS"
+      ? { caption: opts.caption, share_to_feed: "true", ...collab(opts.tagging?.collaborators) }
+      : {}),
+    ...videoTags(opts.tagging?.tags),
     access_token: opts.accessToken,
   });
   return container.id;
@@ -190,14 +223,17 @@ export async function publishCarousel(opts: {
   igUserId: string;
   imageUrls: string[];
   caption: string;
+  tagging?: Tagging;
 }): Promise<{ mediaId: string; permalink: string | null }> {
-  const { accessToken, igUserId, imageUrls, caption } = opts;
+  const { accessToken, igUserId, imageUrls, caption, tagging } = opts;
   if (imageUrls.length < 2 || imageUrls.length > 10) throw new MetaError("A carousel needs 2 to 10 photos.");
   const children = await Promise.all(
-    imageUrls.map((url) =>
+    imageUrls.map((url, i) =>
       graphPost<{ id: string }>(`${igUserId}/media`, {
         image_url: url,
         is_carousel_item: "true",
+        // People tags go on the first photo.
+        ...(i === 0 ? photoTags(tagging?.tags) : {}),
         access_token: accessToken,
       }),
     ),
@@ -207,6 +243,7 @@ export async function publishCarousel(opts: {
     media_type: "CAROUSEL",
     children: children.map((c) => c.id).join(","),
     caption,
+    ...collab(tagging?.collaborators),
     access_token: accessToken,
   });
   await waitUntilReady(carousel.id, accessToken);

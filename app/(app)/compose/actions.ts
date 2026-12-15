@@ -20,8 +20,8 @@ import { requireWorkspace } from "@/lib/workspace";
 
 export type ComposeState =
   | { status: "idle" }
-  | { status: "published"; results: PublishResult[]; adjusted: FitMode | null }
-  | { status: "scheduled"; when: string; adjusted: FitMode | null; edited?: boolean }
+  | { status: "published"; results: PublishResult[]; adjusted: FitMode | null; storyNote?: string }
+  | { status: "scheduled"; when: string; adjusted: FitMode | null; edited?: boolean; storyNote?: string }
   | { status: "error"; message: string };
 
 const MIN_LEAD_MS = 2 * 60 * 1000; // schedule at least 2 minutes ahead
@@ -91,8 +91,19 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (accountIds.length === 0) return { status: "error", message: "Choose at least one account to post to." };
   if (videoRef && uploadPaths.length > 0)
     return { status: "error", message: "A post can have photos or one video, not both." };
-  if (format === "story" && uploadPaths.length > 1)
-    return { status: "error", message: "A Story is one photo or one video. Remove the extra photos." };
+  // Instagram extras: collaborators (feed, carousel, Reel) and people tags.
+  const usernames = (field: string) =>
+    String(formData.get(field) || "")
+      .split(/[\s,]+/)
+      .map((u) => u.replace(/^@+/, "").trim().toLowerCase())
+      .filter(Boolean);
+  const collaborators = [...new Set(usernames("collaborators"))];
+  const userTags = [...new Set(usernames("user_tags"))];
+  const badName = [...collaborators, ...userTags].find((u) => !/^[a-z0-9._]{1,30}$/.test(u));
+  if (badName) return { status: "error", message: `“${badName}” isn't a valid Instagram username.` };
+  if (collaborators.length > 3) return { status: "error", message: "Instagram allows up to 3 collaborators." };
+  if (userTags.length > 20) return { status: "error", message: "Instagram allows up to 20 tagged people." };
+  const alsoStory = formData.get("also_story") === "1" && format !== "story";
   if (videoRef && !videoRef.startsWith("existing:")) {
     const d = Number(videoMeta?.duration ?? 0);
     if (format === "story" && d > 60)
@@ -258,6 +269,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       .update({
         caption,
         format,
+        collaborators: format === "story" ? [] : collaborators,
+        user_tags: userTags,
         status: scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
         updated_at: new Date().toISOString(),
@@ -303,6 +316,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         created_by: user.id,
         caption,
         format,
+        collaborators: format === "story" ? [] : collaborators,
+        user_tags: userTags,
         status: scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
       })
@@ -339,11 +354,33 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     .insert(accounts.map((a) => ({ post_id: postId, social_account_id: a.id, status: "pending" })));
   if (varErr) return { status: "error", message: varErr.message };
 
+  // "Also share to Story": a linked Story post for the Instagram accounts, going out at the same time.
+  const storyNote = await syncCompanionStory({
+    parentId: postId,
+    enabled: alsoStory,
+    orgId: org.id,
+    userId: user.id,
+    instagramIds: accounts.filter((a) => a.platform === "instagram").map((a) => a.id),
+    first: items[0],
+    scheduledAt,
+    userTags,
+  });
+
   if (scheduledAt) {
-    return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted, edited: !!editId };
+    return {
+      status: "scheduled",
+      when: formatInZone(scheduledAt, org.timezone),
+      adjusted,
+      edited: !!editId,
+      storyNote: storyNote.message,
+    };
   }
   const results = await publishPost(postId, { actorId: user.id });
-  return { status: "published", results, adjusted };
+  if (storyNote.childId) {
+    const storyResults = await publishPost(storyNote.childId, { actorId: user.id });
+    results.push(...storyResults.map((r) => ({ ...r, username: `${r.username} Story` })));
+  }
+  return { status: "published", results, adjusted, storyNote: storyNote.message };
 }
 
 /** Saves the current hashtags as a named set for the workspace. */
@@ -364,4 +401,80 @@ export async function saveHashtagSet(
     .single();
   if (error || !data) return { ok: false, message: error?.message ?? "Couldn't save the set." };
   return { ok: true, set: data as { id: string; name: string; tags: string[] } };
+}
+
+/**
+ * Keeps the linked Story in step with its main post: removes an old one that hasn't gone out, then (if asked)
+ * creates a fresh one. Photos: the cover photo, made tall (9:16) and kept whole. Video: the same video if it's
+ * 60 seconds or shorter.
+ */
+async function syncCompanionStory(opts: {
+  parentId: string;
+  enabled: boolean;
+  orgId: string;
+  userId: string;
+  instagramIds: string[];
+  first?: { publicUrl: string; kind?: "image" | "video"; duration?: number | null; path: string; bytes: number };
+  scheduledAt: Date | null;
+  userTags: string[];
+}): Promise<{ childId?: string; message?: string }> {
+  const admin = createAdminClient();
+  await admin
+    .from("posts")
+    .delete()
+    .eq("parent_post_id", opts.parentId)
+    .in("status", ["scheduled", "draft", "publishing"]);
+  if (!opts.enabled) return {};
+  if (opts.instagramIds.length === 0) return { message: "Stories are Instagram only, so no Story was added." };
+  if (!opts.first) return { message: "A Story needs a photo or video, so no Story was added." };
+
+  let media: Record<string, unknown>;
+  if (opts.first.kind === "video") {
+    const d = Number(opts.first.duration ?? 0);
+    if (d > 60) return { message: "The video is over 60 seconds, too long for a Story, so only the Reel will post." };
+    media = {
+      storage_path: opts.first.path,
+      public_url: opts.first.publicUrl,
+      mime_type: opts.first.path.endsWith(".mov") ? "video/quicktime" : "video/mp4",
+      kind: "video",
+      duration_seconds: opts.first.duration ?? null,
+      bytes: opts.first.bytes,
+    };
+  } else {
+    const res = await fetch(opts.first.publicUrl);
+    if (!res.ok) return { message: "Couldn't prepare the Story picture, so no Story was added." };
+    const prepared = await prepareForInstagram(Buffer.from(await res.arrayBuffer()), "fit", 9 / 16);
+    const saved = await storePublicJpeg(opts.orgId, prepared.buffer);
+    media = {
+      storage_path: saved.path,
+      public_url: saved.publicUrl,
+      mime_type: "image/jpeg",
+      kind: "image",
+      width: prepared.width,
+      height: prepared.height,
+      bytes: prepared.buffer.length,
+    };
+  }
+  const { data: child, error } = await admin
+    .from("posts")
+    .insert({
+      organization_id: opts.orgId,
+      created_by: opts.userId,
+      caption: "",
+      format: "story",
+      user_tags: opts.userTags,
+      parent_post_id: opts.parentId,
+      status: opts.scheduledAt ? "scheduled" : "publishing",
+      scheduled_at: opts.scheduledAt?.toISOString() ?? null,
+    })
+    .select("id")
+    .single();
+  if (error || !child) return { message: "Couldn't add the Story." };
+  await admin
+    .from("media")
+    .insert({ ...media, organization_id: opts.orgId, post_id: child.id, position: 0, created_by: opts.userId });
+  await admin
+    .from("post_variants")
+    .insert(opts.instagramIds.map((id) => ({ post_id: child.id, social_account_id: id, status: "pending" })));
+  return { childId: child.id };
 }

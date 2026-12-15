@@ -46,7 +46,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     const { data: post } = await supabase
       .from("posts")
       .select(
-        "id, caption, status, scheduled_at, deleted_at, event_id, format, post_variants(social_account_id), media(id, public_url, width, height, position, kind, duration_seconds)",
+        "id, caption, status, scheduled_at, deleted_at, event_id, format, collaborators, user_tags, post_variants(social_account_id), media(id, public_url, width, height, position, kind, duration_seconds)",
       )
       .eq("id", editId)
       .eq("organization_id", org.id)
@@ -74,6 +74,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       duration_seconds: number | null;
     };
     const media = (post.media ?? []) as M[];
+    const { data: companion } = await supabase.from("posts").select("id").eq("parent_post_id", post.id).limit(1);
     initial = {
       postId: post.id,
       caption: post.caption,
@@ -87,6 +88,9 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       eventId: post.event_id,
       isDraft: post.status === "draft",
       format: post.format as "feed" | "reel" | "story",
+      collaborators: (post.collaborators as string[]) ?? [],
+      userTags: (post.user_tags as string[]) ?? [],
+      alsoStory: Boolean(companion?.length),
       photos: media
         .filter((m) => m.kind !== "video")
         .sort((a, b) => a.position - b.position)

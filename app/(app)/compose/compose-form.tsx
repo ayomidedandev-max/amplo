@@ -8,6 +8,7 @@ import { discardUpload, savePost, startUpload, type ComposeState } from "./actio
 import { CarouselPreview } from "./carousel-preview";
 import { AccountAvatar } from "@/components/account-avatar";
 import { putWithProgress } from "@/lib/client/upload";
+import { UsernameChips } from "./username-chips";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
@@ -46,6 +47,9 @@ export type ComposeInitial = {
   accountIds: string[];
   scheduledLocal: string; // "YYYY-MM-DDTHH:mm" in the workspace zone
   photos: { id: string; url: string; ratio: number }[];
+  collaborators?: string[];
+  userTags?: string[];
+  alsoStory?: boolean;
   video?: { id: string; url: string; width: number; height: number; duration: number } | null;
   format?: "feed" | "reel" | "story";
   eventId?: string | null;
@@ -129,7 +133,11 @@ export function ComposeForm({
     (hasMedia || !needsPhoto) &&
     photos.every((p) => p.upload.state === "done") &&
     (!video || video.upload.state === "done");
-  const storyTooMany = isStory && photos.length > 1;
+  const storyTooMany = false; // several photos = several Story frames
+  const [collaborators, setCollaborators] = useState<string[]>(initial?.collaborators ?? []);
+  const [peopleTags, setPeopleTags] = useState<string[]>(initial?.userTags ?? []);
+  const [alsoStory, setAlsoStory] = useState<boolean>(initial?.alsoStory ?? false);
+  const toInstagram = accounts.some((a) => a.platform === "instagram" && selected.includes(a.id));
   const storyTooLong = isStory && !!video && video.duration > 60;
   const current = photos[Math.min(slide, Math.max(0, photos.length - 1))];
 
@@ -287,6 +295,7 @@ export function ComposeForm({
               ))}
             </ul>
           )}
+          {state.storyNote && <p className="notice info">{state.storyNote}</p>}
           {state.adjusted === "crop" && (
             <p className="hint">The photo was cropped to fit Instagram&apos;s shape rules.</p>
           )}
@@ -509,8 +518,9 @@ export function ComposeForm({
           />
           {isStory && (
             <p className="hint" style={{ marginTop: -8 }}>
-              Instagram Stories disappear after 24 hours and don&apos;t show a caption. Stickers, music and links
-              can&apos;t be added from other apps. LinkedIn has no Stories, so it gets a normal post.
+              Instagram Stories disappear after 24 hours and don&apos;t show a caption. Several photos post as several
+              Story frames, in order. Stickers, music and links can&apos;t be added from other apps. LinkedIn has no
+              Stories, so it gets a normal post.
             </p>
           )}
           {storyTooMany && (
@@ -541,6 +551,55 @@ export function ComposeForm({
           </label>
 
           <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
+
+          {toInstagram && (
+            <div className="stack-sm ig-extras">
+              <span className="small muted">Instagram only</span>
+              {!isStory && (
+                <UsernameChips
+                  label="Collaborators"
+                  hint="The post shows on their profile too, once they accept the invite in Instagram."
+                  name="collaborators"
+                  max={3}
+                  value={collaborators}
+                  onChange={setCollaborators}
+                />
+              )}
+              <UsernameChips
+                label="Tag people"
+                hint={
+                  video
+                    ? "Tagged on the video."
+                    : "Tagged on the first photo. To mention someone in the text, type @username in the caption."
+                }
+                name="user_tags"
+                max={20}
+                value={peopleTags}
+                onChange={setPeopleTags}
+              />
+              {!isStory && (
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    name="also_story"
+                    value="1"
+                    checked={alsoStory}
+                    onChange={(e) => setAlsoStory(e.target.checked)}
+                  />
+                  <span>
+                    <b>Also share to Story</b>
+                    <span className="hint" style={{ display: "block" }}>
+                      {video
+                        ? "Posts the same video to your Story at the same time (if it's 60 seconds or shorter)."
+                        : photos.length > 1
+                          ? "Posts the cover photo to your Story at the same time, made tall to fit."
+                          : "Posts the photo to your Story at the same time, made tall to fit."}
+                    </span>
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
 
           <fieldset className="radio-row">
             <legend>When</legend>

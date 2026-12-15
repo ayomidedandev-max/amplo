@@ -45,7 +45,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
   const admin = createAdminClient();
   const { data: post, error } = await admin
     .from("posts")
-    .select("id, caption, organization_id, format")
+    .select("id, caption, organization_id, format, collaborators, user_tags")
     .eq("id", postId)
     .single();
   if (error || !post) throw new Error(error?.message ?? "Post not found");
@@ -60,6 +60,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
   const video = (media ?? []).find((m) => m.kind === "video")?.public_url as string | undefined;
   const imageUrls = (media ?? []).filter((m) => m.kind !== "video").map((m) => m.public_url as string);
   const format = (post.format as string) ?? "feed";
+  const tagging = { collaborators: (post.collaborators as string[]) ?? [], tags: (post.user_tags as string[]) ?? [] };
 
   const { data: variants } = await admin
     .from("post_variants")
@@ -93,6 +94,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
           videoUrl: video,
           caption,
           as: format === "story" ? "STORIES" : "REELS",
+          tagging,
         });
         await admin
           .from("post_variants")
@@ -118,9 +120,19 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
         });
         out = { mediaId: li.postUrn, permalink: li.permalink };
       } else if (format === "story") {
-        out = await publishStoryImage({ accessToken, igUserId: account.external_id, imageUrl: imageUrls[0] });
+        // Several photos become several Story frames, in order.
+        out = { mediaId: "", permalink: null };
+        for (const [i, imageUrl] of imageUrls.entries()) {
+          const frame = await publishStoryImage({
+            accessToken,
+            igUserId: account.external_id,
+            imageUrl,
+            tags: i === 0 ? tagging.tags : [],
+          });
+          if (i === 0) out = frame;
+        }
       } else {
-        const common = { accessToken, igUserId: account.external_id, caption };
+        const common = { accessToken, igUserId: account.external_id, caption, tagging };
         out =
           imageUrls.length > 1
             ? await publishCarousel({ ...common, imageUrls })

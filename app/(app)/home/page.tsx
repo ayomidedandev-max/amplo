@@ -51,6 +51,8 @@ type Post = {
   archived_at: string | null;
   deleted_at: string | null;
   deleted_reason: string | null;
+  format?: string;
+  parent_post_id?: string | null;
   post_variants: Variant[];
   media: { public_url: string; position: number; kind?: string }[];
 };
@@ -92,7 +94,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
   const select =
-    "id, caption, status, created_at, published_at, scheduled_at, archived_at, deleted_at, deleted_reason, post_variants(social_account_id, status, permalink, error, removed_on_platform_at), media(public_url, position, kind)";
+    "id, caption, status, format, parent_post_id, created_at, published_at, scheduled_at, archived_at, deleted_at, deleted_reason, post_variants(social_account_id, status, permalink, error, removed_on_platform_at), media(public_url, position, kind)";
   const weekAgo = daysAgoIso(7);
 
   const [
@@ -115,6 +117,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .eq("organization_id", org.id)
       .eq("status", "scheduled")
       .is("deleted_at", null)
+      .is("parent_post_id", null)
       .order("scheduled_at")
       .limit(10),
     supabase
@@ -124,6 +127,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .in("status", ["published", "partially_published", "publishing"])
       .is("archived_at", null)
       .is("deleted_at", null)
+      .is("parent_post_id", null)
       .order("created_at", { ascending: false })
       .limit(10),
     supabase
@@ -142,6 +146,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .eq("organization_id", org.id)
       .not("archived_at", "is", null)
       .is("deleted_at", null)
+      .is("parent_post_id", null)
       .order("archived_at", { ascending: false })
       .limit(20),
     supabase
@@ -149,6 +154,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .select(select)
       .eq("organization_id", org.id)
       .not("deleted_at", "is", null)
+      .is("parent_post_id", null)
       .order("deleted_at", { ascending: false })
       .limit(20),
     supabase
@@ -159,6 +165,24 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .order("starts_at")
       .limit(1),
   ]);
+  // Stories that go out alongside a main post ("Also share to Story").
+  const parentIds = [...(upcoming ?? []), ...(recent ?? [])].map((p) => p.id);
+  const { data: companions } = parentIds.length
+    ? await supabase
+        .from("posts")
+        .select("parent_post_id, status")
+        .in("parent_post_id", parentIds)
+        .is("deleted_at", null)
+    : { data: [] as { parent_post_id: string; status: string }[] };
+  const storyOf = new Map((companions ?? []).map((c) => [c.parent_post_id as string, c.status as string]));
+  const formatPill = (p: Post) =>
+    p.format === "story" ? (
+      <span className="pill">Story</span>
+    ) : storyOf.has(p.id) ? (
+      <span className={`pill ${storyOf.get(p.id) === "failed" ? "failed" : ""}`}>
+        + Story{storyOf.get(p.id) === "failed" ? " failed" : ""}
+      </span>
+    ) : null;
   const nextEvent = nextEvents?.[0] as
     | {
         id: string;
@@ -302,6 +326,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                         <div className="meta">
                           <span className="pill scheduled">Scheduled</span>
+                          {formatPill(p)}
                           <span>{handles(p)}</span>
                           <Link href={`/compose?edit=${p.id}`} className="button secondary small">
                             Edit
@@ -356,6 +381,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           ) : (
                             <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
                           )}
+                          {formatPill(p)}
                           <span>{handles(p)}</span>
                           {link && !removedOnPlatform(p) && (
                             <a href={link} target="_blank" rel="noreferrer" className="button secondary small">

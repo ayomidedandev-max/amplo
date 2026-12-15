@@ -31,6 +31,8 @@ export async function cancelScheduledPost(formData: FormData) {
   if (post?.event_id)
     await admin.from("posts").update({ status: "draft" }).eq("id", found.post.id).eq("status", "scheduled");
   else await admin.from("posts").delete().eq("id", found.post.id).eq("status", "scheduled");
+  // Its "also share to Story" companion is cancelled with it.
+  await admin.from("posts").delete().eq("parent_post_id", found.post.id).eq("status", "scheduled");
   refresh();
 }
 
@@ -38,7 +40,9 @@ export async function cancelScheduledPost(formData: FormData) {
 export async function archivePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
-  await found.supabase.from("posts").update({ archived_at: new Date().toISOString() }).eq("id", found.post.id);
+  const at = new Date().toISOString();
+  await found.supabase.from("posts").update({ archived_at: at }).eq("id", found.post.id);
+  await found.supabase.from("posts").update({ archived_at: at }).eq("parent_post_id", found.post.id);
   refresh();
 }
 
@@ -46,6 +50,7 @@ export async function unarchivePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
   await found.supabase.from("posts").update({ archived_at: null }).eq("id", found.post.id);
+  await found.supabase.from("posts").update({ archived_at: null }).eq("parent_post_id", found.post.id);
   refresh();
 }
 
@@ -56,7 +61,7 @@ export async function deletePost(formData: FormData) {
   await found.supabase
     .from("posts")
     .update({ deleted_at: new Date().toISOString(), deleted_reason: "user" })
-    .eq("id", found.post.id);
+    .or(`id.eq.${found.post.id},parent_post_id.eq.${found.post.id}`);
   refresh();
 }
 
@@ -64,7 +69,10 @@ export async function deletePost(formData: FormData) {
 export async function restorePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
-  await found.supabase.from("posts").update({ deleted_at: null, deleted_reason: null }).eq("id", found.post.id);
+  await found.supabase
+    .from("posts")
+    .update({ deleted_at: null, deleted_reason: null })
+    .or(`id.eq.${found.post.id},parent_post_id.eq.${found.post.id}`);
   refresh();
 }
 
@@ -73,15 +81,21 @@ export async function deletePostNow(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found || !found.post.deleted_at) return;
   const admin = createAdminClient();
-  const { data: media } = await admin.from("media").select("storage_path").eq("post_id", found.post.id);
+  const { data: kids } = await admin.from("posts").select("id").eq("parent_post_id", found.post.id);
+  const ids = [found.post.id, ...(kids ?? []).map((k) => k.id as string)];
+  const { data: media } = await admin.from("media").select("storage_path").in("post_id", ids);
   const paths = (media ?? []).map((m) => m.storage_path as string);
   const { data: shared } = paths.length
-    ? await admin.from("media").select("storage_path").in("storage_path", paths).neq("post_id", found.post.id)
+    ? await admin
+        .from("media")
+        .select("storage_path")
+        .in("storage_path", paths)
+        .not("post_id", "in", `(${ids.join(",")})`)
     : { data: [] };
   const keep = new Set((shared ?? []).map((m) => m.storage_path));
   const toDelete = paths.filter((x) => !keep.has(x));
   if (toDelete.length) await admin.storage.from("media").remove(toDelete);
-  await admin.from("media").delete().eq("post_id", found.post.id);
+  await admin.from("media").delete().in("post_id", ids);
   await admin.from("posts").delete().eq("id", found.post.id);
   refresh();
 }
@@ -144,6 +158,6 @@ export async function postAgain(formData: FormData) {
   await found.supabase
     .from("posts")
     .update({ deleted_at: new Date().toISOString(), deleted_reason: "user" })
-    .eq("id", found.post.id);
+    .or(`id.eq.${found.post.id},parent_post_id.eq.${found.post.id}`);
   refresh();
 }
