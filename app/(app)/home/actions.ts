@@ -25,7 +25,12 @@ const refresh = () => revalidatePath("/home");
 export async function cancelScheduledPost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
-  await createAdminClient().from("posts").delete().eq("id", found.post.id).eq("status", "scheduled");
+  const admin = createAdminClient();
+  // Part of an event campaign? Put it back to draft so the campaign keeps it.
+  const { data: post } = await admin.from("posts").select("event_id").eq("id", found.post.id).maybeSingle();
+  if (post?.event_id)
+    await admin.from("posts").update({ status: "draft" }).eq("id", found.post.id).eq("status", "scheduled");
+  else await admin.from("posts").delete().eq("id", found.post.id).eq("status", "scheduled");
   refresh();
 }
 
@@ -125,7 +130,7 @@ export async function postAgain(formData: FormData) {
   await admin
     .from("post_variants")
     .insert(accounts.map((id) => ({ post_id: copy.id, social_account_id: id, status: "pending" })));
-  await publishPost(copy.id);
+  await publishPost(copy.id, { actorId: user.id });
   // The old copy has served its purpose.
   await found.supabase
     .from("posts")

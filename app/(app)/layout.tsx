@@ -2,11 +2,19 @@ import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { SidebarNav, TabBar } from "@/components/nav";
+import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, org } = await requireWorkspace();
   const initial = org.name.trim().charAt(0) || "S";
+  const supabase = await createClient();
+  const { count: unread } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("organization_id", org.id)
+    .is("read_at", null);
   return (
     <div className="app">
       <aside className="sidebar">
@@ -27,7 +35,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Plus aria-hidden="true" />
           New post
         </Link>
-        <SidebarNav />
+        <SidebarNav unread={unread ?? 0} />
         <div className="sidebar-foot">
           <div className="me">
             <span className="avatar" aria-hidden="true">
@@ -57,7 +65,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </header>
         {children}
       </div>
-      <TabBar />
+      <TabBar unread={unread ?? 0} />
     </div>
   );
 }

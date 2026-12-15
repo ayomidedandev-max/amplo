@@ -1,0 +1,232 @@
+import { ArrowLeft, Check, Clock, ExternalLink, Pencil, Send, Trash2, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { STEP_LABEL, type CampaignStep } from "@/lib/campaign";
+import { localParts, nowMs } from "@/lib/local-time";
+import { createClient } from "@/lib/supabase/server";
+import { formatInZone } from "@/lib/time";
+import { requireWorkspace } from "@/lib/workspace";
+import { deleteEvent, removeStep, scheduleAll, scheduleStep, unscheduleStep, updateEvent } from "../actions";
+import { EventFields } from "../event-fields";
+
+export const metadata = { title: "Event" };
+
+type Post = {
+  id: string;
+  caption: string;
+  status: string;
+  scheduled_at: string | null;
+  published_at: string | null;
+  campaign_step: string | null;
+  deleted_at: string | null;
+  media: { public_url: string; position: number }[];
+  post_variants: { permalink: string | null }[];
+};
+
+const ORDER: CampaignStep[] = ["announcement", "one_week", "three_days", "day_of", "recap"];
+
+export default async function EventPage({ params, searchParams }: PageProps<"/events/[id]">) {
+  const { id } = await params;
+  const { msg } = await searchParams;
+  const { org } = await requireWorkspace();
+  const supabase = await createClient();
+  const { data: event } = await supabase
+    .from("events")
+    .select("id, name, starts_at, venue, description, flyer_url")
+    .eq("id", id)
+    .eq("organization_id", org.id)
+    .maybeSingle();
+  if (!event) notFound();
+  const { data } = await supabase
+    .from("posts")
+    .select(
+      "id, caption, status, scheduled_at, published_at, campaign_step, deleted_at, media(public_url, position), post_variants(permalink)",
+    )
+    .eq("event_id", id)
+    .is("deleted_at", null);
+  const posts = ((data ?? []) as Post[]).sort(
+    (a, b) =>
+      ORDER.indexOf(a.campaign_step as CampaignStep) - ORDER.indexOf(b.campaign_step as CampaignStep) ||
+      (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""),
+  );
+  const tz = org.timezone;
+  const soon = nowMs() + 2 * 60 * 1000;
+  const note = (p: Post) => {
+    if (p.status !== "draft") return null;
+    if (p.media.length === 0)
+      return p.campaign_step === "recap" ? "Add photos from the event, then schedule." : "Needs a photo.";
+    if (!p.scheduled_at || new Date(p.scheduled_at).getTime() < soon)
+      return "This time has passed. Edit to pick a new one.";
+    return null;
+  };
+  const readyDrafts = posts.filter((p) => p.status === "draft" && !note(p)).length;
+  const start = localParts(event.starts_at, tz);
+  const message =
+    msg === "created" ? "Campaign planned. Check the captions, then schedule the posts you're happy with." : msg;
+
+  return (
+    <div className="page">
+      <Link href="/events" className="button ghost small" style={{ justifySelf: "start" }}>
+        <ArrowLeft aria-hidden="true" /> Events
+      </Link>
+      <header className="page-head">
+        <div className="row-start" style={{ gap: 16, alignItems: "center" }}>
+          {event.flyer_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={event.flyer_url} alt="Event flyer" className="event-thumb" style={{ width: 72, height: 72 }} />
+          )}
+          <div>
+            <h1>{event.name}</h1>
+            <p className="muted">
+              {formatInZone(event.starts_at, tz)}
+              {event.venue ? ` · ${event.venue}` : ""}
+            </p>
+          </div>
+        </div>
+        {readyDrafts > 0 && (
+          <form action={scheduleAll}>
+            <input type="hidden" name="event_id" value={event.id} />
+            <button type="submit">
+              Schedule {readyDrafts === 1 ? "the ready post" : `all ${readyDrafts} ready posts`}{" "}
+              <Clock aria-hidden="true" />
+            </button>
+          </form>
+        )}
+      </header>
+      {message && (
+        <p className="notice" role="status">
+          {message}
+        </p>
+      )}
+
+      <section className="card stack-sm">
+        <h2>Campaign posts</h2>
+        {posts.length === 0 ? (
+          <p className="small muted">No posts left in this campaign.</p>
+        ) : (
+          <ol className="campaign-steps">
+            {posts.map((p, i) => {
+              const done = p.status === "published" || p.status === "partially_published";
+              const link = p.post_variants.find((v) => v.permalink)?.permalink;
+              const cover = [...p.media].sort((a, b) => a.position - b.position)[0];
+              const problem = note(p);
+              const editable = p.status === "draft" || p.status === "scheduled";
+              const when = done ? p.published_at : p.scheduled_at;
+              return (
+                <li key={p.id}>
+                  <span className={`step-dot ${done ? "published" : p.status}`} aria-hidden="true">
+                    {done ? <Check /> : i + 1}
+                  </span>
+                  <div className="step-body">
+                    <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
+                      <div className="item-body">
+                        <b>{STEP_LABEL[p.campaign_step as CampaignStep] ?? "Post"}</b>
+                        <span className="small muted">
+                          {when ? formatInZone(when, tz) : "No time set"} ·{" "}
+                          {done
+                            ? "Posted"
+                            : p.status === "scheduled"
+                              ? "Scheduled"
+                              : p.status === "draft"
+                                ? "Draft"
+                                : p.status === "failed"
+                                  ? "Failed"
+                                  : "Posting…"}
+                        </span>
+                      </div>
+                      {cover && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="step-thumb" src={cover.public_url} alt="" />
+                      )}
+                    </div>
+                    <p className="step-caption">{p.caption}</p>
+                    {problem && (
+                      <p className="small" style={{ color: "var(--warn)" }}>
+                        {problem}
+                      </p>
+                    )}
+                    <div className="step-actions">
+                      {editable && (
+                        <Link href={`/compose?edit=${p.id}`} className="button secondary small">
+                          Edit <Pencil aria-hidden="true" />
+                        </Link>
+                      )}
+                      {p.status === "draft" && !problem && (
+                        <form action={scheduleStep}>
+                          <input type="hidden" name="event_id" value={event.id} />
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="small">
+                            Schedule <Send aria-hidden="true" />
+                          </button>
+                        </form>
+                      )}
+                      {p.status === "scheduled" && (
+                        <form action={unscheduleStep}>
+                          <input type="hidden" name="event_id" value={event.id} />
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="ghost small">
+                            Unschedule <Undo2 aria-hidden="true" />
+                          </button>
+                        </form>
+                      )}
+                      {editable && (
+                        <form action={removeStep}>
+                          <input type="hidden" name="event_id" value={event.id} />
+                          <input type="hidden" name="post_id" value={p.id} />
+                          <button type="submit" className="ghost small">
+                            Remove <Trash2 aria-hidden="true" />
+                          </button>
+                        </form>
+                      )}
+                      {link && (
+                        <a href={link} target="_blank" rel="noreferrer" className="button ghost small">
+                          View on Instagram <ExternalLink aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      <details className="card fold">
+        <summary>
+          <h2>Edit event details</h2>
+        </summary>
+        <form action={updateEvent} className="stack" style={{ marginTop: 12, maxWidth: 620 }}>
+          <input type="hidden" name="event_id" value={event.id} />
+          <EventFields
+            minDate={localParts(new Date(), tz).date}
+            defaults={{
+              name: event.name,
+              date: start.date,
+              time: start.time,
+              venue: event.venue ?? "",
+              description: event.description ?? "",
+            }}
+          />
+          <p className="small muted">
+            Changing the date moves every post that hasn&apos;t gone out yet by the same amount. Captions you
+            haven&apos;t edited are updated too.
+          </p>
+          <button type="submit" className="secondary" style={{ justifySelf: "start" }}>
+            Save changes
+          </button>
+        </form>
+      </details>
+
+      <form action={deleteEvent}>
+        <input type="hidden" name="event_id" value={event.id} />
+        <button type="submit" className="danger small">
+          Delete event <Trash2 aria-hidden="true" />
+        </button>
+        <p className="small muted" style={{ marginTop: 6 }}>
+          Removes its drafts and scheduled posts. Anything already posted stays on Instagram.
+        </p>
+      </form>
+    </div>
+  );
+}

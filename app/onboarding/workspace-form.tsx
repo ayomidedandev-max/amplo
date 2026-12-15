@@ -32,7 +32,12 @@ export function WorkspaceForm() {
         <span>
           Describe it in one line <span className="hint">Optional</span>
         </span>
-        <input name="description" type="text" maxLength={280} placeholder="e.g. Representing law students at UNILAG since 1962" />
+        <input
+          name="description"
+          type="text"
+          maxLength={280}
+          placeholder="e.g. Representing law students at UNILAG since 1962"
+        />
       </label>
       <label className="field">
         Time zone

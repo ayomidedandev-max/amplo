@@ -19,8 +19,8 @@ export default async function Landing() {
           </span>
           <h1>Write once. Post everywhere.</h1>
           <p className="muted">
-            Social media made simple for student associations. Plan your posts, schedule them, and let {APP_NAME} publish
-            for you.
+            Social media made simple for student associations. Plan your posts, schedule them, and let {APP_NAME}{" "}
+            publish for you.
           </p>
         </div>
         {missing.length > 0 ? (

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isValidCronRequest } from "@/lib/cron-secret";
 import { decrypt } from "@/lib/crypto";
 import { instagramMediaExists } from "@/lib/meta";
+import { notify, snippet } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -64,12 +65,58 @@ export async function POST(request: NextRequest) {
       .eq("post_id", postId);
     const published = (all ?? []).filter((x) => x.status === "published");
     if (published.length > 0 && published.every((x) => x.removed_on_platform_at)) {
-      await admin
+      const { data: moved } = await admin
         .from("posts")
         .update({ deleted_at: now.toISOString(), deleted_reason: "platform", updated_at: now.toISOString() })
         .eq("id", postId)
-        .is("deleted_at", null);
+        .is("deleted_at", null)
+        .select("organization_id, caption");
+      if (moved?.[0])
+        await notify(moved[0].organization_id, {
+          type: "removed_on_platform",
+          title: "A post was deleted on Instagram",
+          body: `“${snippet(moved[0].caption, 60)}” is gone from Instagram. It's in Recently deleted for 7 days if you want to post it again.`,
+          link: "/home",
+        });
     }
+  }
+
+  // Event campaigns: a nudge when a draft is due within a day but nobody has scheduled it (once a day per event).
+  const { data: waiting } = await admin
+    .from("posts")
+    .select("event_id, organization_id, events(name)")
+    .eq("status", "draft")
+    .is("deleted_at", null)
+    .not("event_id", "is", null)
+    .gte("scheduled_at", now.toISOString())
+    .lte("scheduled_at", new Date(now.getTime() + DAY).toISOString());
+  const byEvent = new Map<string, { org: string; name: string; count: number }>();
+  for (const w of waiting ?? []) {
+    const ev = (Array.isArray(w.events) ? w.events[0] : w.events) as { name: string } | null;
+    const cur = byEvent.get(w.event_id as string) ?? {
+      org: w.organization_id as string,
+      name: ev?.name ?? "your event",
+      count: 0,
+    };
+    cur.count++;
+    byEvent.set(w.event_id as string, cur);
+  }
+  for (const [eventId, e] of byEvent) {
+    const link = `/events/${eventId}`;
+    const { data: recent } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("type", "campaign_reminder")
+      .eq("link", link)
+      .gte("created_at", new Date(now.getTime() - DAY).toISOString())
+      .limit(1);
+    if (recent?.length) continue;
+    await notify(e.org, {
+      type: "campaign_reminder",
+      title: `${e.name}: ${e.count === 1 ? "a post is" : `${e.count} posts are`} still a draft`,
+      body: "It's due within a day but won't go out until someone schedules it.",
+      link,
+    });
   }
 
   // 3. Permanently remove posts deleted more than 7 days ago, including their photos.

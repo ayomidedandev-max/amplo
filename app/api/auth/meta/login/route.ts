@@ -10,6 +10,12 @@ export async function GET() {
   // A random "state" value protects against forged login callbacks.
   const state = randomBytes(16).toString("hex");
   const res = NextResponse.redirect(buildLoginUrl(state));
-  res.cookies.set("stack_oauth_state", state, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 });
+  res.cookies.set("stack_oauth_state", state, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 600,
+  });
   return res;
 }

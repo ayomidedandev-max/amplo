@@ -2,10 +2,12 @@
 
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
+import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
+import { putWithProgress } from "@/lib/client/upload";
+import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
@@ -26,6 +28,8 @@ export type ComposeInitial = {
   accountIds: string[];
   scheduledLocal: string; // "YYYY-MM-DDTHH:mm" in the workspace zone
   photos: { id: string; url: string; ratio: number }[];
+  eventId?: string | null;
+  isDraft?: boolean;
 };
 type Upload =
   | { state: "idle" }
@@ -34,27 +38,17 @@ type Upload =
   | { state: "error"; message: string };
 
 /** Sends the file straight to storage with a progress callback. */
-function putWithProgress(url: string, file: File, onProgress: (p: number) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("content-type", file.type);
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`));
-    xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
-    xhr.send(file);
-  });
-}
-
 export function ComposeForm({
   accounts,
   timeZone,
   minLocal,
   favorites,
   initial,
+  hashtagSets = [],
+  frequentTags = [],
 }: {
+  hashtagSets?: HashtagSet[];
+  frequentTags?: string[];
   initial?: ComposeInitial;
   accounts: Account[];
   timeZone: string;
@@ -65,7 +59,6 @@ export function ComposeForm({
   const [selected, setSelected] = useState<string[]>(initial?.accountIds ?? accounts.slice(0, 1).map((a) => a.id));
   const [caption, setCaption] = useState(initial?.caption ?? "");
   const [tags, setTags] = useState<string[]>([]);
-  const [tagDraft, setTagDraft] = useState("");
   const [photos, setPhotos] = useState<Photo[]>(
     () =>
       initial?.photos.map((p, i) => ({
@@ -154,16 +147,6 @@ export function ComposeForm({
   const over = fullCaption.length > 2200;
   const previewAccount = accounts.find((a) => selected.includes(a.id)) ?? accounts[0];
 
-  const addTags = (raw: string) => {
-    const next = raw
-      .split(/[\s,]+/)
-      .map((t) => t.replace(/^#*/, "").replace(/[^\p{L}\p{N}_]/gu, ""))
-      .filter(Boolean)
-      .map((t) => `#${t}`);
-    if (next.length) setTags((prev) => Array.from(new Set([...prev, ...next])).slice(0, 30));
-    setTagDraft("");
-  };
-
   if (state.status === "scheduled" || state.status === "published") {
     const allOk = state.status === "scheduled" || state.results.every((r) => r.ok);
     return (
@@ -171,7 +154,7 @@ export function ComposeForm({
         <section className="card stack" style={{ maxWidth: 560 }}>
           <h1>
             {state.status === "scheduled"
-              ? state.edited
+              ? state.edited && !initial?.isDraft
                 ? "Changes saved"
                 : "Scheduled"
               : allOk
@@ -213,9 +196,15 @@ export function ComposeForm({
               <Plus aria-hidden="true" />
               Write another post
             </a>
-            <Link href="/home" className="button secondary">
-              Back to Home
-            </Link>
+            {initial?.eventId ? (
+              <Link href={`/events/${initial.eventId}`} className="button secondary">
+                Back to the event
+              </Link>
+            ) : (
+              <Link href="/home" className="button secondary">
+                Back to Home
+              </Link>
+            )}
           </div>
         </section>
       </div>
@@ -225,8 +214,8 @@ export function ComposeForm({
   return (
     <form action={action} className="page compose-page">
       <div className="page-head">
-        <h1>{initial ? "Edit scheduled post" : "New post"}</h1>
-        <Link href="/home" className="button ghost desktop-only">
+        <h1>{initial ? (initial.isDraft ? "Edit draft" : "Edit scheduled post") : "New post"}</h1>
+        <Link href={initial?.eventId ? `/events/${initial.eventId}` : "/home"} className="button ghost desktop-only">
           Cancel
         </Link>
       </div>
@@ -379,45 +368,7 @@ export function ComposeForm({
             />
           </label>
 
-          <div className="field">
-            <span className="row">
-              Hashtags <span className="hint">Added to the end of the caption</span>
-            </span>
-            {tags.length > 0 && (
-              <div className="row-start" style={{ gap: 8 }}>
-                {tags.map((t) => (
-                  <span key={t} className="tag">
-                    {t}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${t}`}
-                      onClick={() => setTags((x) => x.filter((y) => y !== t))}
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <input
-              type="text"
-              value={tagDraft}
-              placeholder="Type a hashtag and press Enter"
-              onChange={(e) => {
-                const v = e.target.value;
-                if (/[\s,]$/.test(v)) addTags(v);
-                else setTagDraft(v);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addTags(tagDraft);
-                }
-              }}
-              onBlur={() => tagDraft && addTags(tagDraft)}
-            />
-            <input type="hidden" name="hashtags" value={tags.join(" ")} />
-          </div>
+          <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
 
           <fieldset className="radio-row">
             <legend>When</legend>
@@ -507,7 +458,7 @@ export function ComposeForm({
                   : "Scheduling…"
               : when === "now"
                 ? "Post now"
-                : initial
+                : initial && !initial.isDraft
                   ? "Save changes"
                   : "Schedule post"}
           {when === "now" ? <Send aria-hidden="true" /> : <Clock aria-hidden="true" />}

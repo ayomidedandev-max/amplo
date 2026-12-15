@@ -108,7 +108,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       .eq("organization_id", org.id)
       .maybeSingle();
     if (!editing || editing.deleted_at) return { status: "error", message: "That post no longer exists." };
-    if (editing.status !== "scheduled") {
+    if (editing.status !== "scheduled" && editing.status !== "draft") {
       return { status: "error", message: "This post has already started publishing, so it can't be edited any more." };
     }
     const { data } = await admin
@@ -179,7 +179,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         updated_at: new Date().toISOString(),
       })
       .eq("id", editId)
-      .eq("status", "scheduled")
+      .in("status", ["scheduled", "draft"])
       .select("id");
     if (!updated || updated.length === 0) {
       return {
@@ -255,6 +255,26 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (scheduledAt) {
     return { status: "scheduled", when: formatInZone(scheduledAt, org.timezone), adjusted, edited: !!editId };
   }
-  const results = await publishPost(postId);
+  const results = await publishPost(postId, { actorId: user.id });
   return { status: "published", results, adjusted };
+}
+
+/** Saves the current hashtags as a named set for the workspace. */
+export async function saveHashtagSet(
+  name: string,
+  tags: string[],
+): Promise<{ ok: true; set: { id: string; name: string; tags: string[] } } | { ok: false; message: string }> {
+  const { user, org } = await requireWorkspace();
+  const clean = Array.from(new Set(tags.map((t) => t.trim()).filter((t) => /^#[\p{L}\p{N}_]+$/u.test(t)))).slice(0, 30);
+  const label = name.trim().slice(0, 40);
+  if (!label) return { ok: false, message: "Give the set a name." };
+  if (clean.length === 0) return { ok: false, message: "Add some hashtags first." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("hashtag_sets")
+    .insert({ organization_id: org.id, name: label, tags: clean, created_by: user.id })
+    .select("id, name, tags")
+    .single();
+  if (error || !data) return { ok: false, message: error?.message ?? "Couldn't save the set." };
+  return { ok: true, set: data as { id: string; name: string; tags: string[] } };
 }

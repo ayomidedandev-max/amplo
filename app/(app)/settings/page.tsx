@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { ArrowRightLeft, LogOut, Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
-import { disconnectAccount } from "./actions";
+import { deleteHashtagSet, disconnectAccount } from "./actions";
 import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
 import { changeRole, leaveWorkspace, removeMember, revokeInvite, switchWorkspace } from "./team-actions";
 
@@ -25,25 +26,27 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const supabase = await createClient();
   const admin = createAdminClient();
 
-  const [{ data: accounts }, { data: memberships }, { data: invites }, workspaces] = await Promise.all([
-    supabase
-      .from("social_account_summaries")
-      .select("id, platform, username, status")
-      .eq("organization_id", org.id)
-      .order("created_at"),
-    admin.from("memberships").select("user_id, role, created_at").eq("organization_id", org.id).order("created_at"),
-    isAdmin
-      ? admin
-          .from("invitations")
-          .select("id, email, role, token, expires_at")
-          .eq("organization_id", org.id)
-          .is("accepted_at", null)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({
-          data: [] as { id: string; email: string; role: string; token: string; expires_at: string }[],
-        }),
-    listWorkspaces(user.id),
-  ]);
+  const [{ data: accounts }, { data: memberships }, { data: invites }, workspaces, { data: hashtagSets }] =
+    await Promise.all([
+      supabase
+        .from("social_account_summaries")
+        .select("id, platform, username, status")
+        .eq("organization_id", org.id)
+        .order("created_at"),
+      admin.from("memberships").select("user_id, role, created_at").eq("organization_id", org.id).order("created_at"),
+      isAdmin
+        ? admin
+            .from("invitations")
+            .select("id, email, role, token, expires_at")
+            .eq("organization_id", org.id)
+            .is("accepted_at", null)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({
+            data: [] as { id: string; email: string; role: string; token: string; expires_at: string }[],
+          }),
+      listWorkspaces(user.id),
+      supabase.from("hashtag_sets").select("id, name, tags").eq("organization_id", org.id).order("created_at"),
+    ]);
 
   const members = await Promise.all(
     (memberships ?? []).map(async (m) => {
@@ -196,6 +199,42 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
               <InviteForm workspace={org.name} />
             </div>
           </>
+        )}
+      </section>
+
+      <section className="card stack-sm">
+        <h2>Notifications</h2>
+        <p className="small muted">Turn on pop-up notifications for this phone or computer, and see recent alerts.</p>
+        <Link href="/notifications" className="button secondary small" style={{ justifySelf: "start" }}>
+          Notification settings
+        </Link>
+      </section>
+
+      <section className="card stack-sm">
+        <h2>Saved hashtag sets</h2>
+        {hashtagSets && hashtagSets.length > 0 ? (
+          <ul className="list">
+            {hashtagSets.map((h) => (
+              <li key={h.id} style={{ alignItems: "center" }}>
+                <div className="item-body">
+                  <b>{h.name}</b>
+                  <span className="small muted" style={{ overflowWrap: "anywhere" }}>
+                    {(h.tags as string[]).join(" ")}
+                  </span>
+                </div>
+                <form action={deleteHashtagSet}>
+                  <input type="hidden" name="set_id" value={h.id} />
+                  <button type="submit" className="ghost small" aria-label={`Delete set ${h.name}`}>
+                    Delete
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small muted">
+            None yet. In New post, add hashtags and tap “Save these as a set” to reuse them with one tap.
+          </p>
         )}
       </section>
 

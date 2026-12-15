@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { nowMs } from "@/lib/local-time";
 import { getFavorites } from "@/lib/favorites";
+import { getHashtagData } from "@/lib/hashtags";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { ComposeForm, type ComposeInitial } from "./compose-form";
@@ -13,7 +15,10 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
   const editId = typeof params.edit === "string" ? params.edit : null;
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
-  const favorites = await getFavorites(user.id, org.id, org.timezone);
+  const [favorites, hashtags] = await Promise.all([
+    getFavorites(user.id, org.id, org.timezone),
+    getHashtagData(org.id),
+  ]);
   const { data: accounts } = await supabase
     .from("social_account_summaries")
     .select("id, username")
@@ -41,12 +46,12 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     const { data: post } = await supabase
       .from("posts")
       .select(
-        "id, caption, status, scheduled_at, deleted_at, post_variants(social_account_id), media(id, public_url, width, height, position)",
+        "id, caption, status, scheduled_at, deleted_at, event_id, post_variants(social_account_id), media(id, public_url, width, height, position)",
       )
       .eq("id", editId)
       .eq("organization_id", org.id)
       .maybeSingle();
-    if (!post || post.deleted_at || post.status !== "scheduled" || !post.scheduled_at) {
+    if (!post || post.deleted_at || !["scheduled", "draft"].includes(post.status)) {
       return (
         <div className="page">
           <h1>Edit post</h1>
@@ -63,7 +68,14 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       postId: post.id,
       caption: post.caption,
       accountIds: (post.post_variants as { social_account_id: string }[]).map((v) => v.social_account_id),
-      scheduledLocal: localTime(post.scheduled_at, org.timezone),
+      scheduledLocal: localTime(
+        post.scheduled_at && new Date(post.scheduled_at).getTime() > nowMs() + 5 * 60 * 1000
+          ? post.scheduled_at
+          : new Date(nowMs() + 60 * 60 * 1000).toISOString(),
+        org.timezone,
+      ),
+      eventId: post.event_id,
+      isDraft: post.status === "draft",
       photos: [...(post.media as { id: string; public_url: string; width: number; height: number; position: number }[])]
         .sort((a, b) => a.position - b.position)
         .map((m) => ({ id: m.id, url: m.public_url, ratio: m.width / m.height })),
@@ -77,6 +89,8 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       timeZone={org.timezone}
       minLocal={localNow(org.timezone)}
       favorites={favorites}
+      hashtagSets={hashtags.sets}
+      frequentTags={hashtags.frequent}
     />
   );
 }

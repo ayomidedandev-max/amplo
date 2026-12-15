@@ -17,6 +17,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
+import { EventThumb } from "../events/event-date";
 import {
   archivePost,
   cancelScheduledPost,
@@ -95,6 +96,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
     { data: failed },
     { data: archived },
     { data: deleted },
+    { data: nextEvents },
   ] = await Promise.all([
     supabase
       .from("social_account_summaries")
@@ -143,7 +145,25 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("events")
+      .select("id, name, starts_at, venue, flyer_url, posts(status, deleted_at)")
+      .eq("organization_id", org.id)
+      .gte("starts_at", new Date().toISOString())
+      .order("starts_at")
+      .limit(1),
   ]);
+  const nextEvent = nextEvents?.[0] as
+    | {
+        id: string;
+        name: string;
+        starts_at: string;
+        venue: string | null;
+        flyer_url: string | null;
+        posts: { status: string; deleted_at: string | null }[];
+      }
+    | undefined;
+  const nextDrafts = nextEvent?.posts.filter((p) => p.status === "draft" && !p.deleted_at).length ?? 0;
 
   const usernames = new Map((accounts ?? []).map((a) => [a.id as string, a.username as string]));
   const removedOnPlatform = (p: Post) => p.post_variants.some((v) => v.removed_on_platform_at);
@@ -237,7 +257,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               )}
             </div>
             {!upcoming || upcoming.length === 0 ? (
-              <p className="empty">Nothing scheduled yet. Plan your next post and {APP_NAME} will publish it for you.</p>
+              <p className="empty">
+                Nothing scheduled yet. Plan your next post and {APP_NAME} will publish it for you.
+              </p>
             ) : (
               <ul className="list">
                 {(upcoming as unknown as Post[]).map((p) => {
@@ -450,13 +472,39 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
           </section>
 
           <section className="card stack-sm">
-            <h2>Event campaigns</h2>
-            <p className="small muted">
-              Turn one event into a full run of posts: announcement, countdown, day-of and recap.
-            </p>
-            <span className="pill" style={{ justifySelf: "start" }}>
-              Coming soon
-            </span>
+            <h2>{nextEvent ? "Next event" : "Event campaigns"}</h2>
+            {nextEvent ? (
+              <>
+                <Link
+                  href={`/events/${nextEvent.id}`}
+                  className="event-card"
+                  style={{ gridTemplateColumns: "64px 1fr" }}
+                >
+                  <EventThumb startsAt={nextEvent.starts_at} timeZone={org.timezone} flyerUrl={nextEvent.flyer_url} />
+                  <span className="item-body">
+                    <b>{nextEvent.name}</b>
+                    <span className="small muted">{formatInZone(nextEvent.starts_at, org.timezone)}</span>
+                    {nextDrafts > 0 && (
+                      <span className="small" style={{ color: "var(--warn)" }}>
+                        {nextDrafts} draft{nextDrafts === 1 ? "" : "s"} waiting to be scheduled
+                      </span>
+                    )}
+                  </span>
+                </Link>
+                <Link href="/events" className="button ghost small" style={{ justifySelf: "start" }}>
+                  All events
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="small muted">
+                  Turn one event into a full run of posts: announcement, countdown, day-of and recap.
+                </p>
+                <Link href="/events/new" className="button secondary small" style={{ justifySelf: "start" }}>
+                  Plan an event <CalendarPlus aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </section>
         </div>
       </div>

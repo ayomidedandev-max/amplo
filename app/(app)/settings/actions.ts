@@ -17,3 +17,16 @@ export async function disconnectAccount(formData: FormData) {
   revalidatePath("/settings");
   revalidatePath("/home");
 }
+
+/** Deletes a saved hashtag set. */
+export async function deleteHashtagSet(formData: FormData) {
+  const { org } = await requireWorkspace();
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = await createClient();
+  await supabase
+    .from("hashtag_sets")
+    .delete()
+    .eq("id", String(formData.get("set_id") || ""))
+    .eq("organization_id", org.id);
+  revalidatePath("/settings");
+}

@@ -23,8 +23,7 @@ export async function POST(request: NextRequest) {
   const signature = request.headers.get("x-hub-signature-256") ?? "";
   const expected = "sha256=" + createHmac("sha256", config.metaAppSecret).update(raw).digest("hex");
 
-  const valid =
-    signature.length === expected.length && timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+  const valid = signature.length === expected.length && timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
   if (!valid) return new NextResponse("Invalid signature", { status: 401 });
 
   console.log("Meta webhook event:", raw);

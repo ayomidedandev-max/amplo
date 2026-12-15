@@ -3,13 +3,19 @@
 import "server-only";
 import { decrypt } from "@/lib/crypto";
 import { MetaError, publishCarousel, publishImage } from "@/lib/meta";
+import { notify, snippet } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type PublishResult = { username: string; ok: boolean; permalink?: string | null; error?: string };
 
-export async function publishPost(postId: string): Promise<PublishResult[]> {
+/** actorId: the person who pressed "Post now" (they already see the result, so they aren't notified). */
+export async function publishPost(postId: string, opts: { actorId?: string } = {}): Promise<PublishResult[]> {
   const admin = createAdminClient();
-  const { data: post, error } = await admin.from("posts").select("id, caption").eq("id", postId).single();
+  const { data: post, error } = await admin
+    .from("posts")
+    .select("id, caption, organization_id")
+    .eq("id", postId)
+    .single();
   if (error || !post) throw new Error(error?.message ?? "Post not found");
 
   const { data: media } = await admin
@@ -30,6 +36,7 @@ export async function publishPost(postId: string): Promise<PublishResult[]> {
   const results: PublishResult[] = [];
   for (const v of variants ?? []) {
     const account = (Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts) as {
+      id: string;
       external_id: string;
       username: string | null;
       access_token_encrypted: string;
@@ -72,6 +79,24 @@ export async function publishPost(postId: string): Promise<PublishResult[]> {
         error: err instanceof MetaError ? ((err.details as object) ?? { message }) : { message },
       });
       results.push({ username, ok: false, error: message });
+      // Meta error 190 = the login expired or was revoked: the account must be reconnected.
+      const code =
+        (err instanceof MetaError ? (err.details as { error?: { code?: number } })?.error?.code : undefined) ?? 0;
+      if (code === 190 && account?.id) {
+        const { data: changed } = await admin
+          .from("social_accounts")
+          .update({ status: "disconnected", updated_at: new Date().toISOString() })
+          .eq("id", account.id)
+          .eq("status", "connected")
+          .select("id");
+        if (changed?.length)
+          await notify(post.organization_id, {
+            type: "disconnected",
+            title: `Instagram @${username} needs reconnecting`,
+            body: "Its login expired or was removed, so posts to it will fail until an admin reconnects it.",
+            link: "/settings",
+          });
+      }
     }
   }
 
@@ -85,5 +110,21 @@ export async function publishPost(postId: string): Promise<PublishResult[]> {
     .update({ status, published_at: ok ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
     .eq("id", postId);
 
+  const done = results.filter((r) => r.ok).map((r) => `@${r.username}`);
+  const failed = results.filter((r) => !r.ok);
+  if (results.length > 0) {
+    await notify(
+      post.organization_id,
+      failed.length === 0
+        ? { type: "published", title: `Posted to ${done.join(", ")}`, body: snippet(post.caption), link: "/home" }
+        : {
+            type: "failed",
+            title: done.length ? `Posted to ${done.join(", ")}, but not everywhere` : "A post didn't go out",
+            body: `${failed.map((f) => `@${f.username}: ${f.error}`).join(" · ")} — “${snippet(post.caption, 50)}”`,
+            link: "/home",
+          },
+      { except: opts.actorId ? [opts.actorId] : [] },
+    );
+  }
   return results;
 }

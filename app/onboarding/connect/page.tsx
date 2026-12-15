@@ -15,7 +15,9 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
       <div className="stack-sm">
         <p className="eyebrow desktop-only">Step 3 of 3</p>
         <h1>Connect your Instagram</h1>
-        <p className="muted">{APP_NAME} posts for you. We never see your password, and you can disconnect at any time.</p>
+        <p className="muted">
+          {APP_NAME} posts for you. We never see your password, and you can disconnect at any time.
+        </p>
       </div>
       {error && <p className="notice error">{error}</p>}
       {org.role !== "admin" && (
