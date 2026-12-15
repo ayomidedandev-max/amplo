@@ -139,7 +139,12 @@ export async function startTikTokPost(opts: {
 }): Promise<string> {
   const { settings } = opts;
   if (opts.videoUrl) {
-    const data = await api<{ publish_id: string }>("/post/publish/video/init/", opts.accessToken, {
+    // Videos are uploaded straight to TikTok (FILE_UPLOAD), so TikTok doesn't need to trust a download link.
+    const file = await fetch(opts.videoUrl);
+    if (!file.ok) throw new TikTokError("Couldn't read the video to send to TikTok.");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const size = bytes.length;
+    const data = await api<{ publish_id: string; upload_url: string }>("/post/publish/video/init/", opts.accessToken, {
       post_info: {
         title: opts.caption.slice(0, 2200),
         privacy_level: settings.privacy_level,
@@ -148,8 +153,19 @@ export async function startTikTokPost(opts: {
         disable_stitch: settings.disable_stitch,
         video_cover_timestamp_ms: 1000,
       },
-      source_info: { source: "PULL_FROM_URL", video_url: opts.videoUrl },
+      // Stack's videos are at most 50 MB, so one chunk (TikTok allows up to 64 MB per chunk).
+      source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
     });
+    const put = await fetch(data.upload_url, {
+      method: "PUT",
+      headers: {
+        "content-type": opts.videoUrl.endsWith(".mov") ? "video/quicktime" : "video/mp4",
+        "content-length": String(size),
+        "content-range": `bytes 0-${size - 1}/${size}`,
+      },
+      body: bytes,
+    });
+    if (!put.ok) throw new TikTokError(`TikTok didn't accept the video upload (HTTP ${put.status}).`);
     return data.publish_id;
   }
   if (opts.imageUrls.length === 0) throw new TikTokError("TikTok posts need a video or at least one photo.");

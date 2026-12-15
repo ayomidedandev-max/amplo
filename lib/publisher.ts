@@ -99,7 +99,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
           accessToken: await tiktokAccessToken(account),
           caption,
           settings,
-          videoUrl: video ? viaStack(video) : null,
+          videoUrl: video ?? null,
           imageUrls: imageUrls.map(viaStack),
         });
         await admin
