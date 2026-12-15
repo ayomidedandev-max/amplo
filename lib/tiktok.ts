@@ -13,7 +13,8 @@ export class TikTokError extends Error {
   }
 }
 
-export const TIKTOK_SCOPES = "user.info.basic,video.upload,video.publish";
+// video.upload (send to drafts) isn't used: Stack posts directly, and TikTok asks apps not to request scopes they don't use.
+export const TIKTOK_SCOPES = "user.info.basic,video.publish";
 const API = "https://open.tiktokapis.com/v2";
 
 export function buildTikTokLoginUrl(state: string) {
