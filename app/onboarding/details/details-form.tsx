@@ -19,7 +19,7 @@ export function DetailsForm({
   defaults,
   editing = false,
 }: {
-  defaults: { parent: string; description: string; timezone: string };
+  defaults: { name: string; parent: string; description: string; timezone: string };
   editing?: boolean;
 }) {
   const [state, action, pending] = useActionState<WorkspaceState, FormData>(saveDetails, { status: "idle" });
@@ -28,6 +28,10 @@ export function DetailsForm({
     : [[defaults.timezone, defaults.timezone], ...ZONES];
   return (
     <form action={action} className="form">
+      <label className="field">
+        Workspace name
+        <input name="name" type="text" required maxLength={120} defaultValue={defaults.name} />
+      </label>
       <label className="field">
         <span>
           Company or organization <span className="hint">Optional</span>

@@ -204,7 +204,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
               </div>
             )}
             <div className="stack-sm">
-              <b className="small">Invite someone</b>
+              <b className="small">Invite a collaborator</b>
               <InviteForm workspace={org.name} />
             </div>
           </>
@@ -260,7 +260,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         {org.description && <p className="muted small">{org.description}</p>}
         {isAdmin && (
           <Link href="/onboarding/details" className="button secondary small" style={{ justifySelf: "start" }}>
-            Edit details
+            Edit name &amp; details
           </Link>
         )}
       </section>

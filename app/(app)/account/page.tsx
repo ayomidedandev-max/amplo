@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Check, LogOut, Plus, Settings } from "lucide-react";
+import { ArrowRightLeft, Check, LogOut, Pencil, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
@@ -74,6 +74,11 @@ export default async function Account() {
           <Check aria-hidden="true" style={{ marginLeft: "auto", color: "var(--accent)", flex: "none" }} />
         </div>
         <div className="row-start" style={{ gap: 8 }}>
+          {org.role === "admin" && (
+            <Link href="/onboarding/details" className="button secondary small">
+              Edit name &amp; details <Pencil aria-hidden="true" />
+            </Link>
+          )}
           <Link href="/settings" className="button secondary small">
             Workspace settings <Settings aria-hidden="true" />
           </Link>

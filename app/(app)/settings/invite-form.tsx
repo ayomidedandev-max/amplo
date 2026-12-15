@@ -55,7 +55,7 @@ export function InviteForm({ workspace }: { workspace: string }) {
           </select>
         </label>
         <button type="submit" disabled={pending} style={{ alignSelf: "flex-end" }}>
-          {pending ? "Creating…" : "Create invite"}
+          {pending ? "Inviting…" : "Invite"}
           <Send aria-hidden="true" />
         </button>
       </form>

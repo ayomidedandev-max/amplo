@@ -56,17 +56,21 @@ export async function createWorkspace(_prev: WorkspaceState, formData: FormData)
 /** Step 3: the rest of the workspace details. */
 export async function saveDetails(_prev: WorkspaceState, formData: FormData): Promise<WorkspaceState> {
   const { org } = await requireAdmin();
+  const name = String(formData.get("name") ?? org.name).trim();
   const parent = String(formData.get("parent") || "").trim();
   const description = String(formData.get("description") || "").trim();
   const timezone = String(formData.get("timezone") || org.timezone);
+  if (!name) return { status: "error", message: "The workspace needs a name." };
+  if (name.length > 120) return { status: "error", message: "The name can be at most 120 characters." };
   if (parent.length > 160) return { status: "error", message: "Keep the organization name under 160 characters." };
   if (description.length > 280) return { status: "error", message: "Keep the description under 280 characters." };
   if (!validZone(timezone)) return { status: "error", message: "Choose a time zone from the list." };
   const { error } = await createAdminClient()
     .from("organizations")
-    .update({ parent_organization: parent || null, description: description || null, timezone })
+    .update({ name, parent_organization: parent || null, description: description || null, timezone })
     .eq("id", org.id);
   if (error) return { status: "error", message: error.message };
+  revalidatePath("/", "layout");
   redirect(org.onboarded_at ? "/settings" : "/onboarding/icon");
 }
 

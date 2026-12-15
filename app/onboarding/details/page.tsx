@@ -9,11 +9,12 @@ export default async function Details() {
   return (
     <OnboardShell step={3} back={org.onboarded_at ? "/settings" : undefined}>
       <div className="stack-sm">
-        <h1>A few details about {org.name}</h1>
+        <h1>{org.onboarded_at ? "Edit workspace" : `A few details about ${org.name}`}</h1>
         <p className="muted">These help your team and set the right time for scheduled posts.</p>
       </div>
       <DetailsForm
         defaults={{
+          name: org.name,
           parent: org.parent_organization ?? "",
           description: org.description ?? "",
           timezone: org.timezone,
