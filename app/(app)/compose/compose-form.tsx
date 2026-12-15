@@ -1,5 +1,6 @@
 "use client";
 
+import { PLATFORM_NAME, accountKind } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
@@ -8,6 +9,7 @@ import { discardUpload, savePost, startUpload, type ComposeState } from "./actio
 import { CarouselPreview } from "./carousel-preview";
 import { AccountAvatar } from "@/components/account-avatar";
 import { putWithProgress } from "@/lib/client/upload";
+import { TikTokPanel, type TikTokInitial } from "./tiktok-panel";
 import { UsernameChips } from "./username-chips";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
@@ -48,6 +50,7 @@ export type ComposeInitial = {
   scheduledLocal: string; // "YYYY-MM-DDTHH:mm" in the workspace zone
   photos: { id: string; url: string; ratio: number }[];
   collaborators?: string[];
+  tiktokSettings?: TikTokInitial;
   userTags?: string[];
   alsoStory?: boolean;
   video?: { id: string; url: string; width: number; height: number; duration: number } | null;
@@ -127,7 +130,7 @@ export function ComposeForm({
       ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, first.ratio))
       : 0.8;
   const uploading = photos.some((p) => p.upload.state === "uploading") || video?.upload.state === "uploading";
-  const needsPhoto = accounts.some((a) => a.platform === "instagram" && selected.includes(a.id));
+  const needsPhoto = accounts.some((a) => ["instagram", "tiktok"].includes(a.platform) && selected.includes(a.id));
   const hasMedia = photos.length > 0 || !!video;
   const allUploaded =
     (hasMedia || !needsPhoto) &&
@@ -138,6 +141,7 @@ export function ComposeForm({
   const [peopleTags, setPeopleTags] = useState<string[]>(initial?.userTags ?? []);
   const [alsoStory, setAlsoStory] = useState<boolean>(initial?.alsoStory ?? false);
   const toInstagram = accounts.some((a) => a.platform === "instagram" && selected.includes(a.id));
+  const tiktokAccount = accounts.find((a) => a.platform === "tiktok" && selected.includes(a.id))?.id;
   const storyTooLong = isStory && !!video && video.duration > 60;
   const current = photos[Math.min(slide, Math.max(0, photos.length - 1))];
 
@@ -349,7 +353,7 @@ export function ComposeForm({
                 <span>
                   {a.platform === "instagram" ? `@${a.username}` : a.username}
                   <span className="hint" style={{ display: "block", lineHeight: 1.2 }}>
-                    {a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}
+                    {accountKind(a.platform)}
                   </span>
                 </span>
               </label>
@@ -552,6 +556,15 @@ export function ComposeForm({
 
           <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
 
+          {tiktokAccount && (
+            <TikTokPanel
+              accountId={tiktokAccount}
+              hasVideo={!!video}
+              videoSeconds={video?.duration ?? 0}
+              initial={initial?.tiktokSettings ?? null}
+            />
+          )}
+
           {toInstagram && (
             <div className="stack-sm ig-extras">
               <span className="small muted">Instagram only</span>
@@ -635,7 +648,7 @@ export function ComposeForm({
         <section className={`card preview-card${showPreview ? " open" : ""}`} aria-label="Preview">
           <div className="card-head">
             <h2>Preview</h2>
-            <span className="pill">{previewAccount?.platform === "linkedin" ? "LinkedIn" : "Instagram"}</span>
+            <span className="pill">{PLATFORM_NAME[previewAccount?.platform ?? "instagram"]}</span>
           </div>
           <div className="ig">
             <div className="ig-head">

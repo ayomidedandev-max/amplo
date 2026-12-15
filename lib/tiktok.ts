@@ -1,0 +1,178 @@
+// TikTok: Login Kit (who you are) + Content Posting API (Direct Post).
+// Until TikTok audits the app, posts can only be private ("SELF_ONLY") and only sandbox test users can connect.
+import "server-only";
+import { config } from "@/lib/config";
+
+export class TikTokError extends Error {
+  constructor(
+    message: string,
+    public code?: string,
+    public details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export const TIKTOK_SCOPES = "user.info.basic,video.upload,video.publish";
+const API = "https://open.tiktokapis.com/v2";
+
+export function buildTikTokLoginUrl(state: string) {
+  const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
+  url.searchParams.set("client_key", config.tiktokClientKey);
+  url.searchParams.set("scope", TIKTOK_SCOPES);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("redirect_uri", config.tiktokRedirectUri);
+  url.searchParams.set("state", state);
+  return url.toString();
+}
+
+type TokenResponse = {
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  refresh_expires_in: number;
+  open_id: string;
+  scope: string;
+};
+
+async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
+  const res = await fetch(`${API}/oauth/token/`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "cache-control": "no-cache" },
+    body: new URLSearchParams({
+      client_key: config.tiktokClientKey,
+      client_secret: config.tiktokClientSecret,
+      ...params,
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.access_token)
+    throw new TikTokError(
+      body.error_description || body.error || `TikTok login failed (HTTP ${res.status})`,
+      body.error,
+      body,
+    );
+  return body as TokenResponse;
+}
+
+export const exchangeTikTokCode = (code: string) =>
+  tokenRequest({ code, grant_type: "authorization_code", redirect_uri: config.tiktokRedirectUri });
+
+export const refreshTikTokToken = (refreshToken: string) =>
+  tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken });
+
+async function api<T>(path: string, accessToken: string, body?: unknown, method = "POST"): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as { data?: T; error?: { code?: string; message?: string } };
+  const code = json.error?.code;
+  if (!res.ok || (code && code !== "ok")) {
+    const friendly: Record<string, string> = {
+      access_token_invalid: "TikTok login expired. Reconnect TikTok in Settings.",
+      scope_not_authorized:
+        "Stack doesn't have permission to post to this TikTok account. Reconnect it and allow posting.",
+      spam_risk_too_many_posts: "TikTok's daily posting limit for this account has been reached. Try again tomorrow.",
+      spam_risk_user_banned_from_posting: "TikTok has blocked this account from posting for now.",
+      unaudited_client_can_only_post_to_private_accounts:
+        "Until TikTok approves Stack, posts can only go to a private TikTok account. Set the account to private in TikTok, then try again.",
+      url_ownership_unverified:
+        "TikTok couldn't verify the media link. (Stack's website needs to be verified in TikTok's developer settings.)",
+      privacy_level_option_mismatch:
+        "That 'who can see this' option isn't available for this TikTok account. Pick another one.",
+    };
+    throw new TikTokError(
+      friendly[code ?? ""] ?? json.error?.message ?? `TikTok returned HTTP ${res.status}`,
+      code,
+      json,
+    );
+  }
+  return json.data as T;
+}
+
+export async function getTikTokProfile(accessToken: string) {
+  const data = await api<{ user: { open_id: string; display_name?: string; avatar_url?: string } }>(
+    "/user/info/?fields=open_id,display_name,avatar_url",
+    accessToken,
+    undefined,
+    "GET",
+  );
+  return {
+    id: data.user.open_id,
+    name: data.user.display_name || "TikTok user",
+    picture: data.user.avatar_url ?? null,
+  };
+}
+
+export type CreatorInfo = {
+  creator_nickname: string;
+  creator_avatar_url?: string;
+  privacy_level_options: string[];
+  comment_disabled: boolean;
+  duet_disabled: boolean;
+  stitch_disabled: boolean;
+  max_video_post_duration_sec: number;
+};
+
+/** What this TikTok account allows right now (who can see posts, comments, duet, stitch, max length). */
+export const getCreatorInfo = (accessToken: string) =>
+  api<CreatorInfo>("/post/publish/creator_info/query/", accessToken, {});
+
+export type TikTokSettings = {
+  privacy_level: string;
+  disable_comment: boolean;
+  disable_duet: boolean;
+  disable_stitch: boolean;
+};
+
+/** Starts a Direct Post. TikTok downloads the media from Stack's (verified) website, then publishes in the background. */
+export async function startTikTokPost(opts: {
+  accessToken: string;
+  caption: string;
+  settings: TikTokSettings;
+  videoUrl?: string | null;
+  imageUrls: string[];
+}): Promise<string> {
+  const { settings } = opts;
+  if (opts.videoUrl) {
+    const data = await api<{ publish_id: string }>("/post/publish/video/init/", opts.accessToken, {
+      post_info: {
+        title: opts.caption.slice(0, 2200),
+        privacy_level: settings.privacy_level,
+        disable_comment: settings.disable_comment,
+        disable_duet: settings.disable_duet,
+        disable_stitch: settings.disable_stitch,
+        video_cover_timestamp_ms: 1000,
+      },
+      source_info: { source: "PULL_FROM_URL", video_url: opts.videoUrl },
+    });
+    return data.publish_id;
+  }
+  if (opts.imageUrls.length === 0) throw new TikTokError("TikTok posts need a video or at least one photo.");
+  const [firstLine, ...rest] = opts.caption.split("\n");
+  const data = await api<{ publish_id: string }>("/post/publish/content/init/", opts.accessToken, {
+    post_info: {
+      title: firstLine.slice(0, 90),
+      description: (rest.join("\n").trim() || opts.caption).slice(0, 4000),
+      privacy_level: settings.privacy_level,
+      disable_comment: settings.disable_comment,
+      auto_add_music: true,
+    },
+    source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: opts.imageUrls.slice(0, 35) },
+    post_mode: "DIRECT_POST",
+    media_type: "PHOTO",
+  });
+  return data.publish_id;
+}
+
+/** PROCESSING_UPLOAD / PROCESSING_DOWNLOAD / SEND_TO_USER_INBOX / PUBLISH_COMPLETE / FAILED */
+export async function getTikTokPostStatus(accessToken: string, publishId: string) {
+  return api<{ status: string; fail_reason?: string; publicaly_available_post_id?: (string | number)[] }>(
+    "/post/publish/status/fetch/",
+    accessToken,
+    { publish_id: publishId },
+  );
+}

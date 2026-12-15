@@ -104,6 +104,14 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (collaborators.length > 3) return { status: "error", message: "Instagram allows up to 3 collaborators." };
   if (userTags.length > 20) return { status: "error", message: "Instagram allows up to 20 tagged people." };
   const alsoStory = formData.get("also_story") === "1" && format !== "story";
+  const tiktokSettings = formData.get("tt_privacy")
+    ? {
+        privacy_level: String(formData.get("tt_privacy")),
+        disable_comment: formData.get("tt_comment") !== "1",
+        disable_duet: formData.get("tt_duet") !== "1",
+        disable_stitch: formData.get("tt_stitch") !== "1",
+      }
+    : null;
   if (videoRef && !videoRef.startsWith("existing:")) {
     const d = Number(videoMeta?.duration ?? 0);
     if (format === "story" && d > 60)
@@ -138,6 +146,13 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (accErr) return { status: "error", message: accErr.message };
   if (!accounts || accounts.length !== accountIds.length) {
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
+  }
+  if (accounts.some((a) => a.platform === "tiktok")) {
+    if (!tiktokSettings) return { status: "error", message: "Choose who can see the TikTok post." };
+    if (uploadPaths.length === 0 && !videoRef)
+      return { status: "error", message: "TikTok posts need a video or photos." };
+    if (formData.get("tt_consent") !== "1")
+      return { status: "error", message: "Tick the box agreeing to TikTok's Music Usage Confirmation." };
   }
   if (uploadPaths.length === 0 && !videoRef && accounts.some((a) => a.platform === "instagram"))
     return { status: "error", message: "Add a photo or video. Instagram posts need one (LinkedIn can be text only)." };
@@ -271,6 +286,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         format,
         collaborators: format === "story" ? [] : collaborators,
         user_tags: userTags,
+        tiktok_settings: tiktokSettings,
         status: scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
         updated_at: new Date().toISOString(),
@@ -318,6 +334,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         format,
         collaborators: format === "story" ? [] : collaborators,
         user_tags: userTags,
+        tiktok_settings: tiktokSettings,
         status: scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
       })
@@ -477,4 +494,46 @@ async function syncCompanionStory(opts: {
     .from("post_variants")
     .insert(opts.instagramIds.map((id) => ({ post_id: child.id, social_account_id: id, status: "pending" })));
   return { childId: child.id };
+}
+
+export type TikTokCreator =
+  | {
+      ok: true;
+      nickname: string;
+      privacyOptions: string[];
+      commentDisabled: boolean;
+      duetDisabled: boolean;
+      stitchDisabled: boolean;
+      maxVideoSeconds: number;
+    }
+  | { ok: false; message: string };
+
+/** What a connected TikTok account allows right now (TikTok asks apps to check this before each post). */
+export async function tiktokCreatorInfo(accountId: string): Promise<TikTokCreator> {
+  const { org } = await requireWorkspace();
+  const admin = createAdminClient();
+  const { data: account } = await admin
+    .from("social_accounts")
+    .select("id, access_token_encrypted, token_expires_at")
+    .eq("id", accountId)
+    .eq("organization_id", org.id)
+    .eq("platform", "tiktok")
+    .maybeSingle();
+  if (!account) return { ok: false, message: "That TikTok account isn't connected any more." };
+  try {
+    const { getCreatorInfo } = await import("@/lib/tiktok");
+    const { tiktokAccessToken } = await import("@/lib/tiktok-token");
+    const info = await getCreatorInfo(await tiktokAccessToken(account));
+    return {
+      ok: true,
+      nickname: info.creator_nickname,
+      privacyOptions: info.privacy_level_options,
+      commentDisabled: info.comment_disabled,
+      duetDisabled: info.duet_disabled,
+      stitchDisabled: info.stitch_disabled,
+      maxVideoSeconds: info.max_video_post_duration_sec,
+    };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Couldn't reach TikTok." };
+  }
 }

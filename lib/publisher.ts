@@ -2,6 +2,7 @@
 // Used both for "Post now" and by the scheduled-posting timer.
 // Instagram videos (Reels / video Stories) take minutes to process: they wait as "processing"
 // and the timer finishes them with finishProcessing().
+import { PLATFORM_NAME, accountHandle, accountLabel } from "@/lib/platforms";
 import "server-only";
 import { decrypt } from "@/lib/crypto";
 import { LinkedInError, publishLinkedIn } from "@/lib/linkedin";
@@ -14,6 +15,9 @@ import {
   publishImage,
   publishStoryImage,
 } from "@/lib/meta";
+import { getTikTokPostStatus, startTikTokPost, TikTokError, type TikTokSettings } from "@/lib/tiktok";
+import { tiktokAccessToken } from "@/lib/tiktok-token";
+import { viaStack } from "@/lib/media-url";
 import { notify, snippet } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -37,7 +41,7 @@ type Account = {
 
 const PROCESSING_LIMIT_MS = 30 * 60 * 1000;
 const label = (a: Pick<Account, "platform" | "username"> | null) =>
-  a?.platform === "linkedin" ? `${a.username ?? ""} (LinkedIn)` : `@${a?.username ?? ""}`;
+  accountLabel(a?.platform ?? "", a?.username ?? null);
 const one = <T>(x: T | T[] | null): T | null => (Array.isArray(x) ? (x[0] ?? null) : x);
 
 /** actorId: the person who pressed "Post now" (they already see the result, so they aren't notified). */
@@ -45,7 +49,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
   const admin = createAdminClient();
   const { data: post, error } = await admin
     .from("posts")
-    .select("id, caption, organization_id, format, collaborators, user_tags")
+    .select("id, caption, organization_id, format, collaborators, user_tags, tiktok_settings")
     .eq("id", postId)
     .single();
   if (error || !post) throw new Error(error?.message ?? "Post not found");
@@ -77,14 +81,41 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
     try {
       if (!account) throw new Error("This account is no longer connected.");
       const isLinkedIn = account.platform === "linkedin";
-      const platform = isLinkedIn ? "LinkedIn" : "Instagram";
+      const platform = PLATFORM_NAME[account.platform] ?? "The account";
       if (account.status === "disconnected") throw new Error(`${platform} is disconnected. Reconnect it, then retry.`);
-      if (account.token_expires_at && new Date(account.token_expires_at) < new Date())
+      if (account.platform !== "tiktok" && account.token_expires_at && new Date(account.token_expires_at) < new Date())
         throw new Error(`The ${platform} login expired. Reconnect it in Settings, then retry.`);
-      if (!isLinkedIn && !video && imageUrls.length === 0) throw new Error("Instagram posts need a photo or video.");
+      if (!isLinkedIn && !video && imageUrls.length === 0)
+        throw new Error(`${PLATFORM_NAME[account.platform] ?? "This platform"} posts need a photo or video.`);
       await admin.from("post_variants").update({ status: "publishing" }).eq("id", v.id);
-      const accessToken = decrypt(account.access_token_encrypted);
       const caption = v.caption ?? post.caption;
+
+      if (account.platform === "tiktok") {
+        // TikTok downloads the media from Stack's own address, then publishes in the background.
+        const settings = post.tiktok_settings as TikTokSettings | null;
+        if (!settings?.privacy_level)
+          throw new Error("Choose who can see this TikTok post (edit the post), then retry.");
+        const publishId = await startTikTokPost({
+          accessToken: await tiktokAccessToken(account),
+          caption,
+          settings,
+          videoUrl: video ? viaStack(video) : null,
+          imageUrls: imageUrls.map(viaStack),
+        });
+        await admin
+          .from("post_variants")
+          .update({
+            status: "processing",
+            external_container_id: publishId,
+            processing_started_at: new Date().toISOString(),
+            error: null,
+          })
+          .eq("id", v.id);
+        results.push({ username: name, ok: true, processing: true });
+        continue;
+      }
+
+      const accessToken = decrypt(account.access_token_encrypted);
 
       if (!isLinkedIn && video) {
         // Hand the video to Instagram and come back for it when it's processed.
@@ -169,18 +200,19 @@ async function markPublished(variantId: string, out: { mediaId: string; permalin
 async function recordFailure(variantId: string, err: unknown, account: Account | null, organizationId: string) {
   const admin = createAdminClient();
   const message = err instanceof Error ? err.message : "Unknown error";
-  console.error("Publish failed", err instanceof MetaError || err instanceof LinkedInError ? err.details : err);
+  const known = err instanceof MetaError || err instanceof LinkedInError || err instanceof TikTokError;
+  console.error("Publish failed", known ? (err as { details?: unknown }).details : err);
   await admin.from("post_variants").update({ status: "failed", error: message }).eq("id", variantId);
   await admin.from("publish_attempts").insert({
     post_variant_id: variantId,
     ok: false,
-    error:
-      err instanceof MetaError || err instanceof LinkedInError ? ((err.details as object) ?? { message }) : { message },
+    error: known ? (((err as { details?: unknown }).details as object) ?? { message }) : { message },
   });
   // Meta error 190 / LinkedIn 401 = the login expired or was revoked: the account must be reconnected.
   const code = (err instanceof MetaError ? (err.details as { error?: { code?: number } })?.error?.code : 0) ?? 0;
   const liExpired = err instanceof LinkedInError && err.status === 401;
-  if ((code === 190 || liExpired) && account?.id) {
+  const ttExpired = err instanceof TikTokError && (err.code === "access_token_invalid" || err.code === "invalid_grant");
+  if ((code === 190 || liExpired || ttExpired) && account?.id) {
     const { data: changed } = await admin
       .from("social_accounts")
       .update({ status: "disconnected", updated_at: new Date().toISOString() })
@@ -190,10 +222,7 @@ async function recordFailure(variantId: string, err: unknown, account: Account |
     if (changed?.length)
       await notify(organizationId, {
         type: "disconnected",
-        title:
-          account.platform === "linkedin"
-            ? `LinkedIn (${account.username}) needs reconnecting`
-            : `Instagram @${account.username} needs reconnecting`,
+        title: `${PLATFORM_NAME[account.platform] ?? "Account"} ${accountHandle(account.platform, account.username)} needs reconnecting`,
         body: "Its login expired or was removed, so posts to it will fail until an admin reconnects it.",
         link: "/settings",
       });
@@ -266,6 +295,30 @@ export async function finishProcessing(limit = 10) {
     touched.add(v.post_id);
     try {
       if (!account || !v.external_container_id) throw new Error("This account is no longer connected.");
+      if (account.platform === "tiktok") {
+        const st = await getTikTokPostStatus(await tiktokAccessToken(account), v.external_container_id);
+        if (st.status === "PUBLISH_COMPLETE") {
+          const id = st.publicaly_available_post_id?.[0];
+          await markPublished(v.id, {
+            mediaId: String(id ?? v.external_container_id),
+            permalink: null, // TikTok doesn't give a link without extra permissions; it's in the TikTok app.
+          });
+        } else if (st.status === "FAILED") {
+          throw new TikTokError(
+            `TikTok couldn't publish it${st.fail_reason ? ` (${st.fail_reason})` : ""}.`,
+            st.fail_reason,
+            st,
+          );
+        } else if (Date.now() - new Date(v.processing_started_at ?? 0).getTime() > PROCESSING_LIMIT_MS) {
+          throw new TikTokError(
+            "TikTok took more than 30 minutes to publish the post. Check the TikTok app, then try again.",
+          );
+        } else {
+          await admin.from("posts").update({ updated_at: new Date().toISOString() }).eq("id", v.post_id);
+          touched.delete(v.post_id);
+        }
+        continue;
+      }
       const token = decrypt(account.access_token_encrypted);
       const status = await getContainerStatus(v.external_container_id, token);
       if (status.status_code === "FINISHED") {

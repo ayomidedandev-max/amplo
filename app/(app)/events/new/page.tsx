@@ -14,6 +14,7 @@ export default async function NewEvent() {
     .from("social_account_summaries")
     .select("id, username")
     .eq("organization_id", org.id)
+    .neq("platform", "tiktok") // TikTok needs per-post choices; add TikTok posts from New post for now
     .in("status", ["connected", "expiring"])
     .order("created_at");
   return (

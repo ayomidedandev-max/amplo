@@ -2,6 +2,7 @@
 // 1. checks recently published posts still exist on Instagram,
 // 2. moves posts deleted there into "Recently deleted",
 // 3. permanently removes posts that have been in "Recently deleted" for over 7 days.
+import { PLATFORM_NAME, accountHandle } from "@/lib/platforms";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidCronRequest } from "@/lib/cron-secret";
 import { decrypt } from "@/lib/crypto";
@@ -96,11 +97,20 @@ export async function POST(request: NextRequest) {
     .from("social_accounts")
     .update({ status: "expiring", updated_at: now.toISOString() })
     .eq("status", "connected")
+    .neq("platform", "tiktok") // TikTok's day-long tokens renew themselves; its refresh token is checked below
     .not("token_expires_at", "is", null)
     .lt("token_expires_at", new Date(now.getTime() + 7 * DAY).toISOString())
     .select("organization_id, platform, username, token_expires_at");
-  for (const a of expiring ?? []) {
-    const name = a.platform === "linkedin" ? `LinkedIn (${a.username})` : `Instagram @${a.username}`;
+  const { data: ttExpiring } = await admin
+    .from("social_accounts")
+    .update({ status: "expiring", updated_at: now.toISOString() })
+    .eq("status", "connected")
+    .eq("platform", "tiktok")
+    .not("refresh_expires_at", "is", null)
+    .lt("refresh_expires_at", new Date(now.getTime() + 7 * DAY).toISOString())
+    .select("organization_id, platform, username, token_expires_at");
+  for (const a of [...(expiring ?? []), ...(ttExpiring ?? [])]) {
+    const name = `${PLATFORM_NAME[a.platform] ?? "Account"} ${accountHandle(a.platform, a.username)}`;
     await notify(
       a.organization_id,
       {

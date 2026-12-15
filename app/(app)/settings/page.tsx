@@ -1,3 +1,4 @@
+import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
 import Link from "next/link";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
 import { chosenName } from "@/lib/names";
@@ -85,17 +86,14 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
               <div key={a.id} className="account-row" style={{ flexWrap: "wrap" }}>
                 <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={40} />
                 <span style={{ flex: 1 }}>
-                  <b>{a.platform === "linkedin" ? a.username : `@${a.username}`}</b>{" "}
-                  <span className="muted small">{a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}</span>
+                  <b>{accountHandle(a.platform, a.username)}</b>{" "}
+                  <span className="muted small">{accountKind(a.platform)}</span>
                 </span>
                 <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
                   {a.status === "connected" ? "Connected" : a.status === "expiring" ? "Expires soon" : "Disconnected"}
                 </span>
                 {isAdmin && a.status !== "connected" && (
-                  <a
-                    href={a.platform === "linkedin" ? "/api/auth/linkedin/login" : "/api/auth/meta/login"}
-                    className="button secondary small"
-                  >
+                  <a href={connectHref(a.platform)} className="button secondary small">
                     Reconnect
                   </a>
                 )}

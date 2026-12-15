@@ -47,6 +47,15 @@ export const config = {
   get linkedinRedirectUri() {
     return `${this.appUrl}/api/auth/linkedin/callback`;
   },
+  get tiktokClientKey() {
+    return required("TIKTOK_CLIENT_KEY");
+  },
+  get tiktokClientSecret() {
+    return required("TIKTOK_CLIENT_SECRET");
+  },
+  get tiktokRedirectUri() {
+    return `${this.appUrl}/api/auth/tiktok/callback`;
+  },
   get redirectUri() {
     return `${this.appUrl}/api/auth/meta/callback`;
   },

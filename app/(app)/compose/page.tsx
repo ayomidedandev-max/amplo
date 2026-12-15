@@ -3,6 +3,7 @@ import { nowMs } from "@/lib/local-time";
 import { getFavorites } from "@/lib/favorites";
 import { getHashtagData } from "@/lib/hashtags";
 import { createClient } from "@/lib/supabase/server";
+import type { TikTokInitial } from "./tiktok-panel";
 import { requireWorkspace } from "@/lib/workspace";
 import { ComposeForm, type ComposeInitial } from "./compose-form";
 
@@ -23,7 +24,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     .from("social_account_summaries")
     .select("id, username, platform, avatar_url")
     .eq("organization_id", org.id)
-    .in("platform", ["instagram", "linkedin"])
+    .in("platform", ["instagram", "linkedin", "tiktok"])
     .in("status", ["connected", "expiring"])
     .order("created_at");
 
@@ -46,7 +47,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     const { data: post } = await supabase
       .from("posts")
       .select(
-        "id, caption, status, scheduled_at, deleted_at, event_id, format, collaborators, user_tags, post_variants(social_account_id), media(id, public_url, width, height, position, kind, duration_seconds)",
+        "id, caption, status, scheduled_at, deleted_at, event_id, format, collaborators, user_tags, tiktok_settings, post_variants(social_account_id), media(id, public_url, width, height, position, kind, duration_seconds)",
       )
       .eq("id", editId)
       .eq("organization_id", org.id)
@@ -89,6 +90,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       isDraft: post.status === "draft",
       format: post.format as "feed" | "reel" | "story",
       collaborators: (post.collaborators as string[]) ?? [],
+      tiktokSettings: (post.tiktok_settings as TikTokInitial) ?? null,
       userTags: (post.user_tags as string[]) ?? [],
       alsoStory: Boolean(companion?.length),
       photos: media

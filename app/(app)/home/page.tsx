@@ -1,3 +1,4 @@
+import { accountLabel } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import {
@@ -196,10 +197,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const nextDrafts = nextEvent?.posts.filter((p) => p.status === "draft" && !p.deleted_at).length ?? 0;
 
   const usernames = new Map(
-    (accounts ?? []).map((a) => [
-      a.id as string,
-      a.platform === "linkedin" ? `${a.username} (LinkedIn)` : `@${a.username}`,
-    ]),
+    (accounts ?? []).map((a) => [a.id as string, accountLabel(a.platform as string, a.username as string)]),
   );
   const removedOnPlatform = (p: Post) => p.post_variants.some((v) => v.removed_on_platform_at);
   const coverMedia = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0];

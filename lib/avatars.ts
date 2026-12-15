@@ -4,6 +4,8 @@ import sharp from "sharp";
 import { decrypt } from "@/lib/crypto";
 import { getLinkedInProfile } from "@/lib/linkedin";
 import { getInstagramProfile } from "@/lib/meta";
+import { getTikTokProfile } from "@/lib/tiktok";
+import { tiktokAccessToken } from "@/lib/tiktok-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Downloads a picture, makes a 160 px square JPEG and stores it for the account. Never throws. */
@@ -40,7 +42,7 @@ export async function refreshProfiles(limit = 10) {
   const stale = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
   const { data: accounts } = await admin
     .from("social_accounts")
-    .select("id, platform, external_id, access_token_encrypted")
+    .select("id, platform, external_id, access_token_encrypted, token_expires_at")
     .neq("status", "disconnected")
     .or(`profile_checked_at.is.null,profile_checked_at.lt.${stale}`)
     .limit(limit);
@@ -51,6 +53,16 @@ export async function refreshProfiles(limit = 10) {
         const p = await getInstagramProfile(a.external_id, token);
         if (p.username) await admin.from("social_accounts").update({ username: p.username }).eq("id", a.id);
         await saveAvatar(a.id, p.profile_picture_url);
+      } else if (a.platform === "tiktok") {
+        const p = await getTikTokProfile(
+          await tiktokAccessToken({
+            id: a.id,
+            access_token_encrypted: a.access_token_encrypted,
+            token_expires_at: a.token_expires_at,
+          }),
+        );
+        await admin.from("social_accounts").update({ username: p.name }).eq("id", a.id);
+        await saveAvatar(a.id, p.picture);
       } else if (a.platform === "linkedin") {
         const p = await getLinkedInProfile(token);
         await admin.from("social_accounts").update({ username: p.name }).eq("id", a.id);

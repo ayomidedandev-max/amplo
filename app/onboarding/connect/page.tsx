@@ -67,6 +67,13 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
         <span className="hint" style={{ textAlign: "center" }}>
           Posts go to the LinkedIn profile you sign in with. Company Pages are coming later.
         </span>
+        <a className="button secondary block" href="/api/auth/tiktok/login">
+          <Link2 aria-hidden="true" />
+          Connect TikTok
+        </a>
+        <span className="hint" style={{ textAlign: "center" }}>
+          While TikTok is reviewing Stack, only test accounts can connect and posts stay private.
+        </span>
       </div>
       <div className="stack-sm">
         <span className="small muted">Also coming</span>

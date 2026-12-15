@@ -13,6 +13,16 @@ export function PlatformBadge({ platform, size = 20 }: { platform: string; size?
         />
       </svg>
     );
+  if (platform === "tiktok")
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="TikTok" role="img">
+        <rect width="24" height="24" rx="6" fill="#000" />
+        <path
+          d="M15.6 5c.3 1.6 1.3 2.7 3 2.9v2.4c-1.1 0-2.1-.3-3-.9v4.6c0 2.6-2 4.5-4.5 4.5S6.6 16.6 6.6 14c0-2.6 2.2-4.6 4.8-4.4v2.5c-1.2-.3-2.3.6-2.3 1.9 0 1.1.9 2 2 2 1.2 0 2-.9 2-2.2V5z"
+          fill="#fff"
+        />
+      </svg>
+    );
   if (platform === "instagram")
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="Instagram" role="img">
