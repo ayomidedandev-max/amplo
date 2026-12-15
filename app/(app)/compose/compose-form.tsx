@@ -11,7 +11,7 @@ import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
-type Account = { id: string; username: string };
+type Account = { id: string; username: string; platform: string };
 const MAX_BYTES = 50 * 1024 * 1024;
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const MIN_RATIO = 0.8; // Instagram's tallest allowed shape (4:5)
@@ -82,7 +82,8 @@ export function ComposeForm({
   const outOfRange = !!first?.ratio && (first.ratio < MIN_RATIO || first.ratio > MAX_RATIO);
   const previewRatio = first?.ratio ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, first.ratio)) : 0.8;
   const uploading = photos.some((p) => p.upload.state === "uploading");
-  const allUploaded = photos.length > 0 && photos.every((p) => p.upload.state === "done");
+  const needsPhoto = accounts.some((a) => a.platform === "instagram" && selected.includes(a.id));
+  const allUploaded = (photos.length > 0 || !needsPhoto) && photos.every((p) => p.upload.state === "done");
   const current = photos[Math.min(slide, Math.max(0, photos.length - 1))];
 
   const update = (id: string, patch: Partial<Photo>) =>
@@ -169,11 +170,11 @@ export function ComposeForm({
             <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
               {state.results.map((r) => (
                 <li key={r.username}>
-                  @{r.username}:{" "}
+                  {r.username}:{" "}
                   {r.ok ? (
                     r.permalink ? (
                       <a href={r.permalink} target="_blank" rel="noreferrer">
-                        view on Instagram
+                        view post
                       </a>
                     ) : (
                       "published"
@@ -238,9 +239,9 @@ export function ComposeForm({
                   {a.username.charAt(0)}
                 </span>
                 <span>
-                  @{a.username}
+                  {a.platform === "instagram" ? `@${a.username}` : a.username}
                   <span className="hint" style={{ display: "block", lineHeight: 1.2 }}>
-                    Instagram
+                    {a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}
                   </span>
                 </span>
               </label>
@@ -404,7 +405,7 @@ export function ComposeForm({
         <section className={`card preview-card${showPreview ? " open" : ""}`} aria-label="Preview">
           <div className="card-head">
             <h2>Preview</h2>
-            <span className="pill">Instagram</span>
+            <span className="pill">{previewAccount?.platform === "linkedin" ? "LinkedIn" : "Instagram"}</span>
           </div>
           <div className="ig">
             <div className="ig-head">

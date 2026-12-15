@@ -68,7 +68,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           <h2>Connected accounts</h2>
           {isAdmin && (
             <a href="/onboarding/connect" className="button secondary small">
-              Connect Instagram
+              Connect an account
               <Plus aria-hidden="true" />
             </a>
           )}
@@ -81,12 +81,21 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                   {(a.username ?? "?").charAt(0)}
                 </span>
                 <span style={{ flex: 1 }}>
-                  <b>@{a.username}</b> <span className="muted small">Instagram</span>
+                  <b>{a.platform === "linkedin" ? a.username : `@${a.username}`}</b>{" "}
+                  <span className="muted small">{a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}</span>
                 </span>
                 <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
-                  {a.status === "connected" ? "Connected" : "Disconnected"}
+                  {a.status === "connected" ? "Connected" : a.status === "expiring" ? "Expires soon" : "Disconnected"}
                 </span>
-                {isAdmin && a.status === "connected" && (
+                {isAdmin && a.status !== "connected" && (
+                  <a
+                    href={a.platform === "linkedin" ? "/api/auth/linkedin/login" : "/api/auth/meta/login"}
+                    className="button secondary small"
+                  >
+                    Reconnect
+                  </a>
+                )}
+                {isAdmin && a.status !== "disconnected" && (
                   <form action={disconnectAccount}>
                     <input type="hidden" name="account_id" value={a.id} />
                     <button type="submit" className="danger small">
@@ -102,7 +111,9 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           <p className="empty">No accounts connected yet.</p>
         )}
         <p className="small muted">
-          {isAdmin ? "Facebook Pages and LinkedIn are coming soon." : "Only admins can connect or disconnect accounts."}
+          {isAdmin
+            ? "LinkedIn connects your personal profile. LinkedIn company Pages and Facebook Pages are coming later."
+            : "Only admins can connect or disconnect accounts."}
         </p>
       </section>
 

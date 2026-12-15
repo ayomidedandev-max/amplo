@@ -62,7 +62,6 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (hashtags.length) caption = `${caption}\n\n${hashtags.join(" ")}`.trim();
 
   if (accountIds.length === 0) return { status: "error", message: "Choose at least one account to post to." };
-  if (uploadPaths.length === 0) return { status: "error", message: "Add a photo. Instagram posts need one." };
   if (uploadPaths.length > 10) return { status: "error", message: "Instagram allows up to 10 photos per post." };
   if (caption.length > 2200)
     return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
@@ -81,13 +80,15 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   const admin = createAdminClient();
   const { data: accounts, error: accErr } = await admin
     .from("social_accounts")
-    .select("id")
+    .select("id, platform")
     .eq("organization_id", org.id)
     .in("id", accountIds);
   if (accErr) return { status: "error", message: accErr.message };
   if (!accounts || accounts.length !== accountIds.length) {
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
   }
+  if (uploadPaths.length === 0 && accounts.some((a) => a.platform === "instagram"))
+    return { status: "error", message: "Add a photo. Instagram posts need one (LinkedIn can be text only)." };
 
   // Editing a scheduled post? Make sure it's ours and hasn't started publishing.
   const editId = String(formData.get("edit_post_id") || "");

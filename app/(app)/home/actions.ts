@@ -102,7 +102,7 @@ export async function postAgain(formData: FormData) {
   const accounts = (variants ?? [])
     .filter((v) => {
       const a = Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts;
-      return (a as { status?: string } | null)?.status === "connected";
+      return (a as { status?: string } | null)?.status !== "disconnected";
     })
     .map((v) => v.social_account_id as string);
   if (!media?.length || accounts.length === 0) return;

@@ -165,11 +165,15 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
     | undefined;
   const nextDrafts = nextEvent?.posts.filter((p) => p.status === "draft" && !p.deleted_at).length ?? 0;
 
-  const usernames = new Map((accounts ?? []).map((a) => [a.id as string, a.username as string]));
+  const usernames = new Map(
+    (accounts ?? []).map((a) => [
+      a.id as string,
+      a.platform === "linkedin" ? `${a.username} (LinkedIn)` : `@${a.username}`,
+    ]),
+  );
   const removedOnPlatform = (p: Post) => p.post_variants.some((v) => v.removed_on_platform_at);
   const cover = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0]?.public_url;
-  const handles = (p: Post) =>
-    p.post_variants.map((v) => "@" + (usernames.get(v.social_account_id) ?? "account")).join(", ");
+  const handles = (p: Post) => p.post_variants.map((v) => usernames.get(v.social_account_id) ?? "account").join(", ");
   const hasAccounts = (accounts?.length ?? 0) > 0;
   const name = (user.email ?? "").split("@")[0];
   const today = new Date().toLocaleDateString("en-GB", {
@@ -239,7 +243,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
           </div>
           <Link href="/onboarding/connect" className="button">
             <Link2 aria-hidden="true" />
-            Connect Instagram
+            Connect an account
           </Link>
         </section>
       )}
@@ -308,7 +312,11 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             {!recent || recent.length === 0 ? (
               <p className="empty">
                 Nothing posted yet.{" "}
-                {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect Instagram to get started."}
+                {hasAccounts ? (
+                  <Link href="/compose">Write your first post</Link>
+                ) : (
+                  "Connect an account to get started."
+                )}
               </p>
             ) : (
               <ul className="list">
@@ -338,7 +346,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           <span>{handles(p)}</span>
                           {link && !removedOnPlatform(p) && (
                             <a href={link} target="_blank" rel="noreferrer" className="button secondary small">
-                              View on Instagram
+                              View post
                               <ExternalLink aria-hidden="true" />
                             </a>
                           )}
@@ -456,9 +464,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                     {(a.username ?? "?").charAt(0)}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <b>@{a.username}</b>
+                    <b>{a.platform === "linkedin" ? a.username : `@${a.username}`}</b>
                     <span className="small muted" style={{ display: "block" }}>
-                      Instagram
+                      {a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}
                     </span>
                   </span>
                   <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>

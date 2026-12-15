@@ -3,6 +3,7 @@
 import "server-only";
 import { decrypt } from "@/lib/crypto";
 import { MetaError, publishCarousel, publishImage } from "@/lib/meta";
+import { LinkedInError, publishLinkedIn } from "@/lib/linkedin";
 import { notify, snippet } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,7 +30,9 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
 
   const { data: variants } = await admin
     .from("post_variants")
-    .select("id, caption, status, social_accounts(id, external_id, username, access_token_encrypted, status)")
+    .select(
+      "id, caption, status, social_accounts(id, platform, external_id, username, access_token_encrypted, token_expires_at, status)",
+    )
     .eq("post_id", postId)
     .neq("status", "published");
 
@@ -37,26 +40,38 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
   for (const v of variants ?? []) {
     const account = (Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts) as {
       id: string;
+      platform: string;
+      token_expires_at: string | null;
       external_id: string;
       username: string | null;
       access_token_encrypted: string;
       status: string;
     } | null;
     const username = account?.username ?? "";
+    // How the account is named in messages: "@handle" for Instagram, "Name (LinkedIn)" for LinkedIn.
+    const label = account?.platform === "linkedin" ? `${username} (LinkedIn)` : `@${username}`;
     try {
       if (!account) throw new Error("This account is no longer connected.");
-      if (account.status === "disconnected") throw new Error("Instagram is disconnected. Reconnect it, then retry.");
-      if (imageUrls.length === 0) throw new Error("This post has no photo.");
+      const isLinkedIn = account.platform === "linkedin";
+      const name = isLinkedIn ? "LinkedIn" : "Instagram";
+      if (account.status === "disconnected") throw new Error(`${name} is disconnected. Reconnect it, then retry.`);
+      if (account.token_expires_at && new Date(account.token_expires_at) < new Date())
+        throw new Error(`The ${name} login expired. Reconnect it in Settings, then retry.`);
+      if (!isLinkedIn && imageUrls.length === 0) throw new Error("Instagram posts need a photo.");
       await admin.from("post_variants").update({ status: "publishing" }).eq("id", v.id);
-      const common = {
-        accessToken: decrypt(account.access_token_encrypted),
-        igUserId: account.external_id,
-        caption: v.caption ?? post.caption,
-      };
-      const out =
-        imageUrls.length > 1
-          ? await publishCarousel({ ...common, imageUrls })
-          : await publishImage({ ...common, imageUrl: imageUrls[0] });
+      const accessToken = decrypt(account.access_token_encrypted);
+      const caption = v.caption ?? post.caption;
+      let out: { mediaId: string; permalink: string | null };
+      if (isLinkedIn) {
+        const li = await publishLinkedIn({ accessToken, personId: account.external_id, caption, imageUrls });
+        out = { mediaId: li.postUrn, permalink: li.permalink };
+      } else {
+        const common = { accessToken, igUserId: account.external_id, caption };
+        out =
+          imageUrls.length > 1
+            ? await publishCarousel({ ...common, imageUrls })
+            : await publishImage({ ...common, imageUrl: imageUrls[0] });
+      }
       await admin
         .from("post_variants")
         .update({
@@ -68,21 +83,25 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
         })
         .eq("id", v.id);
       await admin.from("publish_attempts").insert({ post_variant_id: v.id, ok: true });
-      results.push({ username, ok: true, permalink: out.permalink });
+      results.push({ username: label, ok: true, permalink: out.permalink });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Publish failed", err instanceof MetaError ? err.details : err);
+      console.error("Publish failed", err instanceof MetaError || err instanceof LinkedInError ? err.details : err);
       await admin.from("post_variants").update({ status: "failed", error: message }).eq("id", v.id);
       await admin.from("publish_attempts").insert({
         post_variant_id: v.id,
         ok: false,
-        error: err instanceof MetaError ? ((err.details as object) ?? { message }) : { message },
+        error:
+          err instanceof MetaError || err instanceof LinkedInError
+            ? ((err.details as object) ?? { message })
+            : { message },
       });
-      results.push({ username, ok: false, error: message });
+      results.push({ username: label, ok: false, error: message });
       // Meta error 190 = the login expired or was revoked: the account must be reconnected.
       const code =
         (err instanceof MetaError ? (err.details as { error?: { code?: number } })?.error?.code : undefined) ?? 0;
-      if (code === 190 && account?.id) {
+      const liExpired = err instanceof LinkedInError && err.status === 401;
+      if ((code === 190 || liExpired) && account?.id) {
         const { data: changed } = await admin
           .from("social_accounts")
           .update({ status: "disconnected", updated_at: new Date().toISOString() })
@@ -92,7 +111,10 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
         if (changed?.length)
           await notify(post.organization_id, {
             type: "disconnected",
-            title: `Instagram @${username} needs reconnecting`,
+            title:
+              account.platform === "linkedin"
+                ? `LinkedIn (${username}) needs reconnecting`
+                : `Instagram @${username} needs reconnecting`,
             body: "Its login expired or was removed, so posts to it will fail until an admin reconnects it.",
             link: "/settings",
           });
@@ -110,7 +132,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
     .update({ status, published_at: ok ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
     .eq("id", postId);
 
-  const done = results.filter((r) => r.ok).map((r) => `@${r.username}`);
+  const done = results.filter((r) => r.ok).map((r) => r.username);
   const failed = results.filter((r) => !r.ok);
   if (results.length > 0) {
     await notify(
@@ -120,7 +142,7 @@ export async function publishPost(postId: string, opts: { actorId?: string } = {
         : {
             type: "failed",
             title: done.length ? `Posted to ${done.join(", ")}, but not everywhere` : "A post didn't go out",
-            body: `${failed.map((f) => `@${f.username}: ${f.error}`).join(" · ")} — “${snippet(post.caption, 50)}”`,
+            body: `${failed.map((f) => `${f.username}: ${f.error}`).join(" · ")} — “${snippet(post.caption, 50)}”`,
             link: "/home",
           },
       { except: opts.actorId ? [opts.actorId] : [] },

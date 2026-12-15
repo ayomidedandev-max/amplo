@@ -14,7 +14,7 @@ export default async function NewEvent() {
     .from("social_account_summaries")
     .select("id, username")
     .eq("organization_id", org.id)
-    .eq("status", "connected")
+    .in("status", ["connected", "expiring"])
     .order("created_at");
   return (
     <div className="page">
@@ -31,9 +31,9 @@ export default async function NewEvent() {
         />
       ) : (
         <section className="card stack" style={{ maxWidth: 520 }}>
-          <p>Connect an Instagram account first, so the campaign has somewhere to post.</p>
+          <p>Connect an account first, so the campaign has somewhere to post.</p>
           <Link className="button" href="/onboarding/connect" style={{ justifySelf: "start" }}>
-            Connect Instagram
+            Connect an account
           </Link>
         </section>
       )}

@@ -34,6 +34,19 @@ export const config = {
   get graphVersion() {
     return process.env.META_GRAPH_VERSION || "v26.0";
   },
+  get linkedinClientId() {
+    return required("LINKEDIN_CLIENT_ID");
+  },
+  get linkedinClientSecret() {
+    return required("LINKEDIN_CLIENT_SECRET");
+  },
+  /** LinkedIn API version (YYYYMM). Versions retire after about a year; override with LINKEDIN_API_VERSION. */
+  get linkedinVersion() {
+    return process.env.LINKEDIN_API_VERSION || "202609";
+  },
+  get linkedinRedirectUri() {
+    return `${this.appUrl}/api/auth/linkedin/callback`;
+  },
   get redirectUri() {
     return `${this.appUrl}/api/auth/meta/callback`;
   },

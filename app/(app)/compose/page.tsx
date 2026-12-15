@@ -21,10 +21,10 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
   ]);
   const { data: accounts } = await supabase
     .from("social_account_summaries")
-    .select("id, username")
+    .select("id, username, platform")
     .eq("organization_id", org.id)
-    .eq("platform", "instagram")
-    .eq("status", "connected")
+    .in("platform", ["instagram", "linkedin"])
+    .in("status", ["connected", "expiring"])
     .order("created_at");
 
   if (!accounts || accounts.length === 0) {
@@ -32,9 +32,9 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       <div className="page">
         <h1>New post</h1>
         <section className="card stack" style={{ maxWidth: 520 }}>
-          <p>Connect an Instagram account before you post.</p>
+          <p>Connect an Instagram or LinkedIn account before you post.</p>
           <Link className="button" href="/onboarding/connect" style={{ justifySelf: "start" }}>
-            Connect Instagram
+            Connect an account
           </Link>
         </section>
       </div>
@@ -85,7 +85,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
   return (
     <ComposeForm
       initial={initial}
-      accounts={accounts as { id: string; username: string }[]}
+      accounts={accounts as { id: string; username: string; platform: string }[]}
       timeZone={org.timezone}
       minLocal={localNow(org.timezone)}
       favorites={favorites}

@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   // 1–2. Check up to 50 published posts from the last 90 days, least recently checked first.
   const { data: variants } = await admin
     .from("post_variants")
-    .select("id, post_id, external_media_id, social_accounts(access_token_encrypted, status)")
+    .select("id, post_id, external_media_id, social_accounts(access_token_encrypted, status, platform)")
     .eq("status", "published")
     .is("removed_on_platform_at", null)
     .not("external_media_id", "is", null)
@@ -37,8 +37,14 @@ export async function POST(request: NextRequest) {
     const account = (Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts) as {
       access_token_encrypted: string;
       status: string;
+      platform: string;
     } | null;
-    if (!account || account.status !== "connected") continue;
+    if (!account || account.status === "disconnected") continue;
+    if (account.platform !== "instagram") {
+      // Only Instagram can be checked for now.
+      await admin.from("post_variants").update({ checked_at: now.toISOString() }).eq("id", v.id);
+      continue;
+    }
     let exists: boolean | null = null;
     try {
       exists = await instagramMediaExists(v.external_media_id as string, decrypt(account.access_token_encrypted));
@@ -79,6 +85,28 @@ export async function POST(request: NextRequest) {
           link: "/home",
         });
     }
+  }
+
+  // Logins that run out within 7 days (LinkedIn's last 60 days): warn the admins once.
+  const { data: expiring } = await admin
+    .from("social_accounts")
+    .update({ status: "expiring", updated_at: now.toISOString() })
+    .eq("status", "connected")
+    .not("token_expires_at", "is", null)
+    .lt("token_expires_at", new Date(now.getTime() + 7 * DAY).toISOString())
+    .select("organization_id, platform, username, token_expires_at");
+  for (const a of expiring ?? []) {
+    const name = a.platform === "linkedin" ? `LinkedIn (${a.username})` : `Instagram @${a.username}`;
+    await notify(
+      a.organization_id,
+      {
+        type: "disconnected",
+        title: `${name} needs reconnecting soon`,
+        body: "Its login runs out within a week. Reconnect it in Settings so scheduled posts keep going out.",
+        link: "/settings",
+      },
+      { roles: ["admin"] },
+    );
   }
 
   // Event campaigns: a nudge when a draft is due within a day but nobody has scheduled it (once a day per event).

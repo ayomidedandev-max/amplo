@@ -47,7 +47,7 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
     .from("social_account_summaries")
     .select("id")
     .eq("organization_id", org.id)
-    .eq("status", "connected")
+    .in("status", ["connected", "expiring"])
     .in("id", accountIds);
   if (!accounts || accounts.length !== accountIds.length)
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };

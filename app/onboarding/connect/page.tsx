@@ -4,7 +4,7 @@ import { Link2 } from "lucide-react";
 import { OnboardShell } from "@/components/onboard-shell";
 import { requireWorkspace } from "@/lib/workspace";
 
-export const metadata = { title: "Connect Instagram" };
+export const metadata = { title: "Connect accounts" };
 
 export default async function Connect({ searchParams }: PageProps<"/onboarding/connect">) {
   const { org } = await requireWorkspace();
@@ -14,7 +14,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
     <OnboardShell step={3} back="/home">
       <div className="stack-sm">
         <p className="eyebrow desktop-only">Step 3 of 3</p>
-        <h1>Connect your Instagram</h1>
+        <h1>Connect your accounts</h1>
         <p className="muted">
           {APP_NAME} posts for you. We never see your password, and you can disconnect at any time.
         </p>
@@ -49,13 +49,22 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
         Connect Instagram
       </a>
       <div className="stack-sm">
+        <a className="button secondary block" href="/api/auth/linkedin/login">
+          <Link2 aria-hidden="true" />
+          Connect LinkedIn
+        </a>
+        <span className="hint" style={{ textAlign: "center" }}>
+          Posts go to the LinkedIn profile you sign in with. Company Pages are coming later.
+        </span>
+      </div>
+      <div className="stack-sm">
         <span className="small muted">Also coming</span>
         <div className="two-col">
           <div className="row card" style={{ padding: "12px 14px" }}>
             Facebook Page <span className="pill">Soon</span>
           </div>
           <div className="row card" style={{ padding: "12px 14px" }}>
-            LinkedIn page <span className="pill">Soon</span>
+            LinkedIn company Page <span className="pill">Soon</span>
           </div>
         </div>
       </div>
