@@ -9,6 +9,7 @@ import { discardUpload, savePost, startUpload, type ComposeState } from "./actio
 import { CarouselPreview } from "./carousel-preview";
 import { AccountAvatar } from "@/components/account-avatar";
 import { putWithProgress } from "@/lib/client/upload";
+import { PublishProgress } from "./publish-progress";
 import { TikTokPanel, type TikTokInitial } from "./tiktok-panel";
 import { UsernameChips } from "./username-chips";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
@@ -259,6 +260,9 @@ export function ComposeForm({
   const over = fullCaption.length > 2200;
   const previewAccount = accounts.find((a) => selected.includes(a.id)) ?? accounts[0];
 
+  if (state.status === "publishing") {
+    return <PublishProgress steps={state.steps} postIds={state.postIds} note={state.storyNote} />;
+  }
   if (state.status === "scheduled" || state.status === "published") {
     const allOk = state.status === "scheduled" || state.results.every((r) => r.ok);
     return (

@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import {
   ACCEPTED_IMAGES,
   ACCEPTED_VIDEOS,
@@ -12,15 +13,26 @@ import {
   storePublicJpeg,
   type FitMode,
 } from "@/lib/media";
-import { publishPost, type PublishResult } from "@/lib/publisher";
+import { accountHandle } from "@/lib/platforms";
+import { type PublishResult } from "@/lib/publisher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone, zonedTimeToUtc } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 
+export type PublishStep = {
+  variantId: string;
+  postId: string;
+  platform: string;
+  name: string;
+  avatarUrl: string | null;
+  isStory: boolean;
+};
+
 export type ComposeState =
   | { status: "idle" }
   | { status: "published"; results: PublishResult[]; adjusted: FitMode | null; storyNote?: string }
+  | { status: "publishing"; steps: PublishStep[]; postIds: string[]; adjusted: FitMode | null; storyNote?: string }
   | { status: "scheduled"; when: string; adjusted: FitMode | null; edited?: boolean; storyNote?: string }
   | { status: "error"; message: string };
 
@@ -396,12 +408,32 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       storyNote: storyNote.message,
     };
   }
-  const results = await publishPost(postId, { actorId: user.id });
-  if (storyNote.childId) {
-    const storyResults = await publishPost(storyNote.childId, { actorId: user.id });
-    results.push(...storyResults.map((r) => ({ ...r, username: `${r.username} Story` })));
-  }
-  return { status: "published", results, adjusted, storyNote: storyNote.message };
+  // Post now: hand back the list of accounts; the screen publishes them one by one with a progress bar.
+  const postIds = [postId, ...(storyNote.childId ? [storyNote.childId] : [])];
+  const { data: rows } = await admin
+    .from("post_variants")
+    .select("id, post_id, social_accounts(platform, username, avatar_url)")
+    .in("post_id", postIds);
+  const steps: PublishStep[] = postIds.flatMap((pid) =>
+    (rows ?? [])
+      .filter((r) => r.post_id === pid)
+      .map((r) => {
+        const a = (Array.isArray(r.social_accounts) ? r.social_accounts[0] : r.social_accounts) as {
+          platform: string;
+          username: string | null;
+          avatar_url: string | null;
+        } | null;
+        return {
+          variantId: r.id as string,
+          postId: pid,
+          platform: a?.platform ?? "",
+          name: accountHandle(a?.platform ?? "", a?.username ?? null),
+          avatarUrl: a?.avatar_url ?? null,
+          isStory: pid !== postId,
+        };
+      }),
+  );
+  return { status: "publishing", steps, postIds, adjusted, storyNote: storyNote.message };
 }
 
 /** Saves the current hashtags as a named set for the workspace. */
@@ -540,4 +572,39 @@ export async function tiktokCreatorInfo(accountId: string): Promise<TikTokCreato
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Couldn't reach TikTok." };
   }
+}
+
+/** Checks a post copy belongs to the signed-in person's workspace. */
+async function ownVariant(variantId: string) {
+  const { org } = await requireWorkspace();
+  const { data } = await createAdminClient()
+    .from("post_variants")
+    .select("id, posts!inner(organization_id)")
+    .eq("id", variantId)
+    .eq("posts.organization_id", org.id)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+/** Post now screen: publish to one account. */
+export async function publishStep(variantId: string): Promise<PublishResult> {
+  if (!(await ownVariant(variantId))) return { username: "", ok: false, error: "Not found" };
+  const { publishVariant } = await import("@/lib/publisher");
+  return publishVariant(variantId);
+}
+
+/** Post now screen: check on an account that's still processing (videos, TikTok). */
+export async function pollStep(variantId: string): Promise<PublishResult> {
+  if (!(await ownVariant(variantId))) return { username: "", ok: false, error: "Not found" };
+  const { pollVariant } = await import("@/lib/publisher");
+  return pollVariant(variantId);
+}
+
+/** Post now screen: everything's done, so set the posts' status and tell the rest of the team. */
+export async function finishPublishing(postIds: string[]) {
+  const { user, org } = await requireWorkspace();
+  const { finishPost } = await import("@/lib/publisher");
+  const { data } = await createAdminClient().from("posts").select("id").in("id", postIds).eq("organization_id", org.id);
+  for (const p of data ?? []) await finishPost(p.id as string, user.id);
+  revalidatePath("/home");
 }

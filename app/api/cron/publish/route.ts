@@ -33,5 +33,21 @@ export async function POST(request: NextRequest) {
       summary.push({ post: post.id, crashed: true });
     }
   }
+  // "Post now" posts whose screen was closed half-way: finish the accounts that were never started.
+  const { data: abandoned } = await admin
+    .from("posts")
+    .select("id, post_variants!inner(status)")
+    .eq("status", "publishing")
+    .eq("post_variants.status", "pending")
+    .lt("updated_at", new Date(Date.now() - 3 * 60 * 1000).toISOString())
+    .limit(3);
+  for (const post of abandoned ?? []) {
+    try {
+      await publishPost(post.id);
+      summary.push({ post: post.id, resumed: true });
+    } catch (err) {
+      console.error("Resuming publish crashed", post.id, err);
+    }
+  }
   return NextResponse.json({ ok: true, processed: summary.length, summary, videosChecked: processing.checked });
 }
