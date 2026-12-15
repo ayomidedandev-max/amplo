@@ -6,7 +6,7 @@ import { useActionState, useEffect, useState } from "react";
 import { createWorkspace, type WorkspaceState } from "./actions";
 
 /** Step 2: just the name and what the organization does. */
-export function WorkspaceForm() {
+export function WorkspaceForm({ another = false }: { another?: boolean }) {
   const [state, action, pending] = useActionState<WorkspaceState, FormData>(createWorkspace, { status: "idle" });
   const [tz, setTz] = useState("Africa/Lagos");
   useEffect(() => {
@@ -39,6 +39,7 @@ export function WorkspaceForm() {
         </select>
       </label>
       <input type="hidden" name="timezone" value={tz} />
+      {another && <input type="hidden" name="another" value="1" />}
       {state.status === "error" && <p className="notice error">{state.message}</p>}
       <button type="submit" className="block" disabled={pending}>
         {pending ? "Creating your workspace…" : "Continue"}

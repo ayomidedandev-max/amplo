@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { deleteOriginal, downloadOriginal } from "@/lib/media";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { getOrganization, requireAdmin, requireUser } from "@/lib/workspace";
+import { getOrganization, requireAdmin, requireUser, setActiveWorkspace } from "@/lib/workspace";
 
 export type WorkspaceState = { status: "idle" } | { status: "error"; message: string };
 
@@ -24,7 +24,9 @@ function validZone(tz: string) {
 /** Step 2: name and type. The workspace is created here; details come next. */
 export async function createWorkspace(_prev: WorkspaceState, formData: FormData): Promise<WorkspaceState> {
   const user = await requireUser();
-  if (await getOrganization(user.id)) redirect("/onboarding/details");
+  // "Create a new workspace" from the account screen is allowed even when you already have one.
+  const creatingAnother = formData.get("another") === "1";
+  if (!creatingAnother && (await getOrganization(user.id))) redirect("/onboarding/details");
 
   const name = String(formData.get("name") || "").trim();
   const kind = String(formData.get("kind") || "student_association");
@@ -44,7 +46,10 @@ export async function createWorkspace(_prev: WorkspaceState, formData: FormData)
     p_timezone: timezone,
   });
   if (error) return { status: "error", message: `Couldn't create the workspace: ${error.message}` };
-  if (orgId) await createAdminClient().from("organizations").update({ onboarded_at: null }).eq("id", orgId);
+  if (orgId) {
+    await createAdminClient().from("organizations").update({ onboarded_at: null }).eq("id", orgId);
+    await setActiveWorkspace(orgId as string); // the new workspace becomes the one you're in
+  }
   redirect("/onboarding/details");
 }
 

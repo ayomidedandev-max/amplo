@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
 import { AccountAvatar } from "@/components/account-avatar";
-import { ArrowRightLeft, LogOut, Plus, Unplug, UserMinus } from "lucide-react";
+import { Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
+import { requireWorkspace } from "@/lib/workspace";
 import { deleteHashtagSet, disconnectAccount } from "./actions";
 import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
-import { changeRole, leaveWorkspace, removeMember, revokeInvite, switchWorkspace } from "./team-actions";
+import { changeRole, removeMember, revokeInvite } from "./team-actions";
 
 export const metadata = { title: "Settings" };
 
@@ -28,27 +28,25 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const supabase = await createClient();
   const admin = createAdminClient();
 
-  const [{ data: accounts }, { data: memberships }, { data: invites }, workspaces, { data: hashtagSets }] =
-    await Promise.all([
-      supabase
-        .from("social_account_summaries")
-        .select("id, platform, username, status, avatar_url")
-        .eq("organization_id", org.id)
-        .order("created_at"),
-      admin.from("memberships").select("user_id, role, created_at").eq("organization_id", org.id).order("created_at"),
-      isAdmin
-        ? admin
-            .from("invitations")
-            .select("id, email, role, token, expires_at")
-            .eq("organization_id", org.id)
-            .is("accepted_at", null)
-            .order("created_at", { ascending: false })
-        : Promise.resolve({
-            data: [] as { id: string; email: string; role: string; token: string; expires_at: string }[],
-          }),
-      listWorkspaces(user.id),
-      supabase.from("hashtag_sets").select("id, name, tags").eq("organization_id", org.id).order("created_at"),
-    ]);
+  const [{ data: accounts }, { data: memberships }, { data: invites }, { data: hashtagSets }] = await Promise.all([
+    supabase
+      .from("social_account_summaries")
+      .select("id, platform, username, status, avatar_url")
+      .eq("organization_id", org.id)
+      .order("created_at"),
+    admin.from("memberships").select("user_id, role, created_at").eq("organization_id", org.id).order("created_at"),
+    isAdmin
+      ? admin
+          .from("invitations")
+          .select("id, email, role, token, expires_at")
+          .eq("organization_id", org.id)
+          .is("accepted_at", null)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({
+          data: [] as { id: string; email: string; role: string; token: string; expires_at: string }[],
+        }),
+    supabase.from("hashtag_sets").select("id, name, tags").eq("organization_id", org.id).order("created_at"),
+  ]);
 
   const members = await Promise.all(
     (memberships ?? []).map(async (m) => {
@@ -267,52 +265,14 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         )}
       </section>
 
-      {workspaces.length > 1 && (
-        <section className="card stack-sm">
-          <h2>Your workspaces</h2>
-          {workspaces.map((w) => (
-            <div key={w.id} className="account-row" style={{ flexWrap: "wrap" }}>
-              <span className="avatar square" aria-hidden="true">
-                {w.name.charAt(0)}
-              </span>
-              <span style={{ flex: 1 }}>
-                <b>{w.name}</b> <span className="muted small">{w.role === "admin" ? "Admin" : "Editor"}</span>
-              </span>
-              {w.id === org.id ? (
-                <span className="pill published">Current</span>
-              ) : (
-                <form action={switchWorkspace}>
-                  <input type="hidden" name="org_id" value={w.id} />
-                  <button type="submit" className="secondary small">
-                    Switch
-                    <ArrowRightLeft aria-hidden="true" />
-                  </button>
-                </form>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
       <section className="card stack-sm">
         <h2>Your account</h2>
-        <p className="muted">
-          {user.email} · {isAdmin ? "Admin" : "Editor"} of {org.name}
+        <p className="muted small">
+          Signed in as {user.email}. Switch workspaces, create a new one or sign out from Account &amp; workspaces.
         </p>
-        <div className="row-start">
-          <form action="/auth/signout" method="post">
-            <button className="secondary small" type="submit">
-              Sign out
-              <LogOut aria-hidden="true" />
-            </button>
-          </form>
-          <form action={leaveWorkspace}>
-            <input type="hidden" name="org_id" value={org.id} />
-            <button className="ghost small" type="submit">
-              Leave this workspace
-            </button>
-          </form>
-        </div>
+        <Link href="/account" className="button secondary small" style={{ justifySelf: "start" }}>
+          Account &amp; workspaces
+        </Link>
       </section>
     </div>
   );

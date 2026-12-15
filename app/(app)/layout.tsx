@@ -1,13 +1,13 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
+import { WorkspaceIcon } from "@/components/workspace-icon";
 import { SidebarNav, TabBar } from "@/components/nav";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, org } = await requireWorkspace();
-  const initial = org.name.trim().charAt(0) || "S";
   const supabase = await createClient();
   const { count: unread } = await supabase
     .from("notifications")
@@ -18,9 +18,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="app">
       <aside className="sidebar">
-        <Link href="/home" className="brand">
-          <WorkspaceIcon logo={org.logo_url} initial={initial} />
-          <span>
+        <Link href="/account" className="brand switcher" aria-label={`${org.name}: your account and workspaces`}>
+          <WorkspaceIcon logo={org.logo_url} name={org.name} />
+          <span style={{ flex: 1, minWidth: 0 }}>
             <span className="brand-name" style={{ display: "block" }}>
               {APP_NAME}
             </span>
@@ -28,6 +28,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {org.name}
             </span>
           </span>
+          <ChevronsUpDown aria-hidden="true" className="switcher-icon" />
         </Link>
         <Link href="/compose" className="button new-post">
           <Plus aria-hidden="true" />
@@ -35,9 +36,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </Link>
         <SidebarNav unread={unread ?? 0} />
         <div className="sidebar-foot">
-          <div className="me">
+          <Link href="/account" className="me" style={{ color: "inherit", textDecoration: "none" }}>
             <span className="avatar" aria-hidden="true">
-              {(user.email ?? "?").charAt(0)}
+              {(user.email ?? "?").charAt(0).toUpperCase()}
             </span>
             <span style={{ minWidth: 0 }}>
               <span className="me-email" style={{ display: "block" }}>
@@ -45,36 +46,41 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               </span>
               <span className="small muted">{org.role === "admin" ? "Admin" : "Editor"}</span>
             </span>
-          </div>
+          </Link>
         </div>
       </aside>
 
       <div className="content">
         <header className="mobile-top">
-          <Link href="/home" className="brand" style={{ padding: 0 }}>
-            <WorkspaceIcon logo={org.logo_url} initial={initial} />
-            <span className="brand-name">{APP_NAME}</span>
+          <Link
+            href="/account"
+            className="brand switcher"
+            style={{ padding: 0, minWidth: 0 }}
+            aria-label={`${org.name}: your account and workspaces`}
+          >
+            <WorkspaceIcon logo={org.logo_url} name={org.name} />
+            <span style={{ minWidth: 0 }}>
+              <span className="brand-name" style={{ display: "block" }}>
+                {APP_NAME}
+              </span>
+              <span
+                className="brand-sub"
+                style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+              >
+                {org.name}
+              </span>
+            </span>
+            <ChevronDown aria-hidden="true" className="switcher-icon" />
           </Link>
-          <span className="small muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {org.name}
-          </span>
+          <Link href="/account" className="me-mini" aria-label="Your account">
+            <span className="avatar" aria-hidden="true">
+              {(user.email ?? "?").charAt(0).toUpperCase()}
+            </span>
+          </Link>
         </header>
         {children}
       </div>
       <TabBar unread={unread ?? 0} />
     </div>
-  );
-}
-
-function WorkspaceIcon({ logo, initial }: { logo: string | null; initial: string }) {
-  return logo ? (
-    <span className="avatar square has-logo" aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={logo} alt="" />
-    </span>
-  ) : (
-    <span className="avatar square" aria-hidden="true">
-      {initial}
-    </span>
   );
 }

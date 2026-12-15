@@ -2002,7 +2002,102 @@ details.fold[open] > summary {
 }
 
 /* Video in the composer */
-.video-tile { position: relative; justify-self: start; max-width: 320px; }
-.video-tile video { display: block; width: 100%; max-height: 360px; border-radius: var(--radius-sm); background: #000; }
-.video-preview { width: 100%; max-height: 560px; background: #000; display: grid; place-items: center; overflow: hidden; }
-.video-preview video { width: 100%; height: 100%; object-fit: cover; }
+.video-tile {
+  position: relative;
+  justify-self: start;
+  max-width: 320px;
+}
+.video-tile video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: var(--radius-sm);
+  background: #000;
+}
+.video-preview {
+  width: 100%;
+  max-height: 560px;
+  background: #000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.video-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Workspace switcher (top-left) */
+.brand.switcher {
+  border-radius: 12px;
+  margin: -6px -6px 8px;
+  padding: 6px 8px 6px 6px;
+}
+.brand.switcher:hover {
+  background: var(--field);
+}
+.switcher-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  flex: none;
+}
+.mobile-top .brand.switcher {
+  margin: 0;
+  padding: 4px 6px 4px 0 !important;
+}
+.me-mini {
+  flex: none;
+  text-decoration: none;
+}
+.mobile-top .brand-sub {
+  max-width: 190px;
+}
+.ws-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ws-list > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.ws-list > li:first-child {
+  border-top: 0;
+}
+.ws-list .avatar.square {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  border-radius: 11px;
+  flex: none;
+}
+.ws-current {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.me-big {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 22px;
+  flex: none;
+}
+.me-big img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

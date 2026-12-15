@@ -6,17 +6,24 @@ import { WorkspaceForm } from "./workspace-form";
 
 export const metadata = { title: "Name your workspace" };
 
-export default async function Onboarding() {
+export default async function Onboarding({ searchParams }: PageProps<"/onboarding">) {
+  const another = (await searchParams).new === "1";
   const user = await requireUser();
   const org = await getOrganization(user.id);
-  if (org) redirect(org.onboarded_at ? "/home" : "/onboarding/details");
+  if (org && !another) redirect(org.onboarded_at ? "/home" : "/onboarding/details");
   return (
-    <OnboardShell step={2}>
+    <OnboardShell step={2} back={another ? "/account" : undefined}>
       <div className="stack-sm">
-        <h1>Name your workspace</h1>
-        <p className="muted">This is your association&apos;s home in {APP_NAME}. Your team will join it.</p>
+        <h1>{another ? "Create a new workspace" : "Name your workspace"}</h1>
+        <p className="muted">
+          {another ? (
+            "A separate space for another association or club, with its own accounts, posts and team."
+          ) : (
+            <>This is your association&apos;s home in {APP_NAME}. Your team will join it.</>
+          )}
+        </p>
       </div>
-      <WorkspaceForm />
+      <WorkspaceForm another={another} />
     </OnboardShell>
   );
 }
