@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { encrypt } from "@/lib/crypto";
 import { exchangeCode, getInstagramAccounts, MetaError } from "@/lib/meta";
+import { afterConnect } from "@/lib/onboarding";
+import { saveAvatar } from "@/lib/avatars";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/workspace";
 
@@ -53,7 +55,21 @@ export async function GET(request: NextRequest) {
       { onConflict: "organization_id,platform,external_id" },
     );
     if (error) throw error;
-    return go("/home", { connected: accounts.map((a) => "@" + a.username).join(", ") });
+    const { data: saved } = await admin
+      .from("social_accounts")
+      .select("id, external_id")
+      .eq("organization_id", org.id)
+      .eq("platform", "instagram")
+      .in(
+        "external_id",
+        accounts.map((a) => a.id),
+      );
+    await Promise.all(
+      (saved ?? []).map((row) =>
+        saveAvatar(row.id, accounts.find((a) => a.id === row.external_id)?.profile_picture_url),
+      ),
+    );
+    return go(await afterConnect(org.id), { connected: accounts.map((a) => "@" + a.username).join(", ") });
   } catch (err) {
     console.error("Meta callback failed", err instanceof MetaError ? err.details : err);
     return fail(`Could not finish connecting: ${err instanceof Error ? err.message : "unknown error"}`);

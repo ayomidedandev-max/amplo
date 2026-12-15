@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
+import { AccountAvatar } from "@/components/account-avatar";
 import { ArrowRightLeft, LogOut, Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,7 +32,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
     await Promise.all([
       supabase
         .from("social_account_summaries")
-        .select("id, platform, username, status")
+        .select("id, platform, username, status, avatar_url")
         .eq("organization_id", org.id)
         .order("created_at"),
       admin.from("memberships").select("user_id, role, created_at").eq("organization_id", org.id).order("created_at"),
@@ -77,9 +79,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           <div>
             {accounts.map((a) => (
               <div key={a.id} className="account-row" style={{ flexWrap: "wrap" }}>
-                <span className="avatar" aria-hidden="true">
-                  {(a.username ?? "?").charAt(0)}
-                </span>
+                <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={40} />
                 <span style={{ flex: 1 }}>
                   <b>{a.platform === "linkedin" ? a.username : `@${a.username}`}</b>{" "}
                   <span className="muted small">{a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}</span>
@@ -251,6 +251,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
 
       <section className="card stack-sm">
         <h2>Workspace</h2>
+        {isAdmin && <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "S"} />}
         <p>
           <b>{org.name}</b>
         </p>
@@ -259,6 +260,11 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           {KIND[org.kind] ?? org.kind} · Time zone {org.timezone}
         </p>
         {org.description && <p className="muted small">{org.description}</p>}
+        {isAdmin && (
+          <Link href="/onboarding/details" className="button secondary small" style={{ justifySelf: "start" }}>
+            Edit details
+          </Link>
+        )}
       </section>
 
       {workspaces.length > 1 && (

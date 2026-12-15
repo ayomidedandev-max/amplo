@@ -21,7 +21,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
   ]);
   const { data: accounts } = await supabase
     .from("social_account_summaries")
-    .select("id, username, platform")
+    .select("id, username, platform, avatar_url")
     .eq("organization_id", org.id)
     .in("platform", ["instagram", "linkedin"])
     .in("status", ["connected", "expiring"])
@@ -46,7 +46,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     const { data: post } = await supabase
       .from("posts")
       .select(
-        "id, caption, status, scheduled_at, deleted_at, event_id, post_variants(social_account_id), media(id, public_url, width, height, position)",
+        "id, caption, status, scheduled_at, deleted_at, event_id, format, post_variants(social_account_id), media(id, public_url, width, height, position, kind, duration_seconds)",
       )
       .eq("id", editId)
       .eq("organization_id", org.id)
@@ -64,6 +64,16 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
         </div>
       );
     }
+    type M = {
+      id: string;
+      public_url: string;
+      width: number;
+      height: number;
+      position: number;
+      kind: string;
+      duration_seconds: number | null;
+    };
+    const media = (post.media ?? []) as M[];
     initial = {
       postId: post.id,
       caption: post.caption,
@@ -76,16 +86,30 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       ),
       eventId: post.event_id,
       isDraft: post.status === "draft",
-      photos: [...(post.media as { id: string; public_url: string; width: number; height: number; position: number }[])]
+      format: post.format as "feed" | "reel" | "story",
+      photos: media
+        .filter((m) => m.kind !== "video")
         .sort((a, b) => a.position - b.position)
         .map((m) => ({ id: m.id, url: m.public_url, ratio: m.width / m.height })),
+      video: (() => {
+        const v = media.find((m) => m.kind === "video");
+        return v
+          ? {
+              id: v.id,
+              url: v.public_url,
+              width: v.width ?? 0,
+              height: v.height ?? 0,
+              duration: v.duration_seconds ?? 0,
+            }
+          : null;
+      })(),
     };
   }
 
   return (
     <ComposeForm
       initial={initial}
-      accounts={accounts as { id: string; username: string; platform: string }[]}
+      accounts={accounts as { id: string; username: string; platform: string; avatar_url: string | null }[]}
       timeZone={org.timezone}
       minLocal={localNow(org.timezone)}
       favorites={favorites}

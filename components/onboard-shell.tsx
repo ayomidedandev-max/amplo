@@ -1,10 +1,21 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 
-const STEPS = ["Create account", "Set up your workspace", "Connect Instagram"];
+export const ONBOARD_STEPS = [
+  "Create account",
+  "Name your workspace",
+  "Add details",
+  "Workspace icon",
+  "Connect accounts",
+  "Invite your team",
+] as const;
 
-/** Onboarding frame: steps list on the left (desktop), progress bar on top (phone). */
-export function OnboardShell({ step, back, children }: { step: 2 | 3; back?: string; children: React.ReactNode }) {
+/** Onboarding frame: steps list on the left (desktop), and a progress bar that fills as you go (all screens). */
+export function OnboardShell({ step, back, children }: { step: number; back?: string; children: React.ReactNode }) {
+  const total = ONBOARD_STEPS.length;
+  const from = ((step - 1) / total) * 100;
+  const to = (step / total) * 100;
   return (
     <div className="onboard">
       <aside className="steps">
@@ -16,7 +27,7 @@ export function OnboardShell({ step, back, children }: { step: 2 | 3; back?: str
           <span className="muted">About 3 minutes</span>
         </div>
         <ol>
-          {STEPS.map((label, i) => {
+          {ONBOARD_STEPS.map((label, i) => {
             const n = i + 1;
             const cls = n < step ? "done" : n === step ? "current" : "";
             return (
@@ -41,18 +52,38 @@ export function OnboardShell({ step, back, children }: { step: 2 | 3; back?: str
             <span className="brand-name">{APP_NAME}</span>
           )}
           <span className="small muted">
-            Step {step} of {STEPS.length}
+            Step {step} of {total}
           </span>
-        </div>
-        <div className="progress" aria-hidden="true">
-          {STEPS.map((s, i) => (
-            <span key={s} className={i + 1 <= step ? "on" : ""} />
-          ))}
         </div>
       </header>
 
       <main className="onboard-main">
-        <div className="onboard-card card stack">{children}</div>
+        <div className="onboard-col">
+          <div
+            className="onboard-bar"
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={step}
+            aria-valuetext={`Step ${step} of ${total}: ${ONBOARD_STEPS[step - 1]}`}
+          >
+            <span style={{ "--from": `${from}%`, "--to": `${to}%` } as CSSProperties} />
+          </div>
+          <div className="row desktop-only" style={{ marginBottom: 10 }}>
+            {back ? (
+              <Link href={back} className="small muted">
+                ← Back
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="small muted">
+              Step {step} of {total} · {Math.round(to)}% done
+            </span>
+          </div>
+          <div className="onboard-card card stack">{children}</div>
+        </div>
       </main>
     </div>
   );

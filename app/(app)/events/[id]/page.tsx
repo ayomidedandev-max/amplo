@@ -19,7 +19,7 @@ type Post = {
   published_at: string | null;
   campaign_step: string | null;
   deleted_at: string | null;
-  media: { public_url: string; position: number }[];
+  media: { public_url: string; position: number; kind?: string }[];
   post_variants: { permalink: string | null }[];
 };
 
@@ -40,7 +40,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const { data } = await supabase
     .from("posts")
     .select(
-      "id, caption, status, scheduled_at, published_at, campaign_step, deleted_at, media(public_url, position), post_variants(permalink)",
+      "id, caption, status, scheduled_at, published_at, campaign_step, deleted_at, media(public_url, position, kind), post_variants(permalink)",
     )
     .eq("event_id", id)
     .is("deleted_at", null);
@@ -134,10 +134,19 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
                                   : "Posting…"}
                         </span>
                       </div>
-                      {cover && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="step-thumb" src={cover.public_url} alt="" />
-                      )}
+                      {cover &&
+                        (cover.kind === "video" ? (
+                          <video
+                            className="step-thumb"
+                            src={`${cover.public_url}#t=0.5`}
+                            muted
+                            playsInline
+                            preload="metadata"
+                          />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img className="step-thumb" src={cover.public_url} alt="" />
+                        ))}
                     </div>
                     <p className="step-caption">{p.caption}</p>
                     {problem && (

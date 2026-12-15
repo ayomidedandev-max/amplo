@@ -17,6 +17,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
+import { AccountsRow } from "@/components/account-avatar";
 import { EventThumb } from "../events/event-date";
 import {
   archivePost,
@@ -50,7 +51,7 @@ type Post = {
   deleted_at: string | null;
   deleted_reason: string | null;
   post_variants: Variant[];
-  media: { public_url: string; position: number }[];
+  media: { public_url: string; position: number; kind?: string }[];
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -70,7 +71,11 @@ function greeting(timeZone: string) {
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date()),
   );
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  if (hour < 4) return "Up late";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  if (hour < 22) return "Good evening";
+  return "Good night";
 }
 
 function dayAndTime(iso: string, timeZone: string) {
@@ -86,7 +91,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
   const select =
-    "id, caption, status, created_at, published_at, scheduled_at, archived_at, deleted_at, deleted_reason, post_variants(social_account_id, status, permalink, error, removed_on_platform_at), media(public_url, position)";
+    "id, caption, status, created_at, published_at, scheduled_at, archived_at, deleted_at, deleted_reason, post_variants(social_account_id, status, permalink, error, removed_on_platform_at), media(public_url, position, kind)";
   const weekAgo = daysAgoIso(7);
 
   const [
@@ -100,7 +105,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   ] = await Promise.all([
     supabase
       .from("social_account_summaries")
-      .select("id, platform, username, status")
+      .select("id, platform, username, status, avatar_url")
       .eq("organization_id", org.id)
       .order("created_at"),
     supabase
@@ -172,7 +177,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
     ]),
   );
   const removedOnPlatform = (p: Post) => p.post_variants.some((v) => v.removed_on_platform_at);
-  const cover = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0]?.public_url;
+  const coverMedia = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0];
   const handles = (p: Post) => p.post_variants.map((v) => usernames.get(v.social_account_id) ?? "account").join(", ");
   const hasAccounts = (accounts?.length ?? 0) > 0;
   const name = (user.email ?? "").split("@")[0];
@@ -213,6 +218,16 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   return (
     <div className="page">
       {connected && <p className="notice success">Connected {connected}. You&apos;re ready to post.</p>}
+      {params.welcome && (
+        <p className="notice success">
+          Welcome to {org.name}! This is your Home: your accounts, what&apos;s coming up and what needs attention.
+        </p>
+      )}
+      {!params.welcome && org.role === "admin" && !org.onboarded_at && (
+        <p className="notice info">
+          You haven&apos;t finished setting up. <Link href="/onboarding/details">Continue setup</Link>
+        </p>
+      )}
 
       <div className="page-head">
         <div>
@@ -228,6 +243,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
           </Link>
         )}
       </div>
+
+      {hasAccounts && <AccountsRow accounts={accounts!} canAdd={org.role === "admin"} />}
 
       {attention("mobile-only")}
 
@@ -274,12 +291,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         <b>{day}</b>
                         <span className="muted">{time}</span>
                       </span>
-                      {cover(p) ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="thumb" src={cover(p)} alt="" />
-                      ) : (
-                        <span className="thumb" />
-                      )}
+                      {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                       <div className="item-body">
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                         <div className="meta">
@@ -329,12 +341,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         <b>{day}</b>
                         <span className="muted">{time}</span>
                       </span>
-                      {cover(p) ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="thumb" src={cover(p)} alt="" />
-                      ) : (
-                        <span className="thumb" />
-                      )}
+                      {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                       <div className="item-body">
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                         <div className="meta">
@@ -371,12 +378,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               <ul className="list">
                 {(deleted as unknown as Post[]).map((p) => (
                   <li key={p.id}>
-                    {cover(p) ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img className="thumb" src={cover(p)} alt="" />
-                    ) : (
-                      <span className="thumb" />
-                    )}
+                    {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                     <div className="item-body">
                       <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                       <div className="meta">
@@ -417,12 +419,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               <ul className="list">
                 {(archived as unknown as Post[]).map((p) => (
                   <li key={p.id}>
-                    {cover(p) ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img className="thumb" src={cover(p)} alt="" />
-                    ) : (
-                      <span className="thumb" />
-                    )}
+                    {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                     <div className="item-body">
                       <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                       <div className="row-start">
@@ -450,35 +447,6 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 
         <div className="stack">
           {attention("side")}
-          <section className="card">
-            <div className="card-head">
-              <h2>Accounts</h2>
-              <Link href="/settings" className="button ghost small">
-                Manage
-              </Link>
-            </div>
-            {hasAccounts ? (
-              accounts!.map((a) => (
-                <div key={a.id} className="account-row">
-                  <span className="avatar" aria-hidden="true">
-                    {(a.username ?? "?").charAt(0)}
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <b>{a.platform === "linkedin" ? a.username : `@${a.username}`}</b>
-                    <span className="small muted" style={{ display: "block" }}>
-                      {a.platform === "linkedin" ? "LinkedIn profile" : "Instagram"}
-                    </span>
-                  </span>
-                  <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
-                    {a.status === "connected" ? "Connected" : "Reconnect"}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="muted small">No accounts connected yet.</p>
-            )}
-          </section>
-
           <section className="card stack-sm">
             <h2>{nextEvent ? "Next event" : "Event campaigns"}</h2>
             {nextEvent ? (
@@ -563,5 +531,23 @@ function PostMenu({ id }: { id: string }) {
         </form>
       </div>
     </details>
+  );
+}
+
+/** Post thumbnail: the first photo, or a still from the video. */
+function Thumb({ media }: { media?: { public_url: string; kind?: string } }) {
+  if (!media) return null;
+  return media.kind === "video" ? (
+    <video
+      className="thumb"
+      src={`${media.public_url}#t=0.5`}
+      muted
+      playsInline
+      preload="metadata"
+      aria-hidden="true"
+    />
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="thumb" src={media.public_url} alt="" />
   );
 }

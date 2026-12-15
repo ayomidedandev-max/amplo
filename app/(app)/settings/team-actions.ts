@@ -37,6 +37,7 @@ export async function createInvite(_prev: InviteState, formData: FormData): Prom
     .insert({ organization_id: org.id, email, role, token, invited_by: user.id });
   if (error) return { status: "error", message: `Couldn't create the invite: ${error.message}` };
   revalidatePath("/settings");
+  revalidatePath("/onboarding/team");
   return { status: "created", email, link: `${config.appUrl}/invite/${token}` };
 }
 

@@ -2,18 +2,36 @@
 
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, Zap } from "lucide-react";
+import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
+import { AccountAvatar } from "@/components/account-avatar";
 import { putWithProgress } from "@/lib/client/upload";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
-type Account = { id: string; username: string; platform: string };
+type Account = { id: string; username: string; platform: string; avatar_url?: string | null };
 const MAX_BYTES = 50 * 1024 * 1024;
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime"];
+const STORY_RATIO = 9 / 16;
+
+type Video = {
+  url: string;
+  name: string;
+  size: number;
+  duration: number;
+  width: number;
+  height: number;
+  upload: Upload;
+};
+
+function fmtDuration(s: number) {
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+}
 const MIN_RATIO = 0.8; // Instagram's tallest allowed shape (4:5)
 const MAX_RATIO = 1.91; // and widest (1.91:1)
 
@@ -28,6 +46,8 @@ export type ComposeInitial = {
   accountIds: string[];
   scheduledLocal: string; // "YYYY-MM-DDTHH:mm" in the workspace zone
   photos: { id: string; url: string; ratio: number }[];
+  video?: { id: string; url: string; width: number; height: number; duration: number } | null;
+  format?: "feed" | "reel" | "story";
   eventId?: string | null;
   isDraft?: boolean;
 };
@@ -71,6 +91,21 @@ export function ComposeForm({
       })) ?? [],
   );
   const [pickError, setPickError] = useState<string | null>(null);
+  const [video, setVideo] = useState<Video | null>(() =>
+    initial?.video
+      ? {
+          url: initial.video.url,
+          name: "Video",
+          size: 0,
+          duration: Number(initial.video.duration) || 0,
+          width: initial.video.width,
+          height: initial.video.height,
+          upload: { state: "done", path: `existing:${initial.video.id}` },
+        }
+      : null,
+  );
+  const [format, setFormat] = useState<"feed" | "reel" | "story">(initial?.format ?? "feed");
+  const isStory = format === "story";
   const [fit, setFit] = useState<"crop" | "fit">("crop");
   const [slide, setSlide] = useState(0);
   const [when, setWhen] = useState<"now" | "later">(initial ? "later" : "now");
@@ -79,11 +114,23 @@ export function ComposeForm({
   const fullCaption = useMemo(() => [caption.trim(), tags.join(" ")].filter(Boolean).join("\n\n"), [caption, tags]);
   const first = photos[0];
   // The first photo sets the shape for the whole post (Instagram crops carousels to it).
-  const outOfRange = !!first?.ratio && (first.ratio < MIN_RATIO || first.ratio > MAX_RATIO);
-  const previewRatio = first?.ratio ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, first.ratio)) : 0.8;
-  const uploading = photos.some((p) => p.upload.state === "uploading");
+  const outOfRange = isStory
+    ? !!first?.ratio && Math.abs(first.ratio - STORY_RATIO) / STORY_RATIO > 0.01
+    : !!first?.ratio && (first.ratio < MIN_RATIO || first.ratio > MAX_RATIO);
+  const previewRatio = isStory
+    ? STORY_RATIO
+    : first?.ratio
+      ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, first.ratio))
+      : 0.8;
+  const uploading = photos.some((p) => p.upload.state === "uploading") || video?.upload.state === "uploading";
   const needsPhoto = accounts.some((a) => a.platform === "instagram" && selected.includes(a.id));
-  const allUploaded = (photos.length > 0 || !needsPhoto) && photos.every((p) => p.upload.state === "done");
+  const hasMedia = photos.length > 0 || !!video;
+  const allUploaded =
+    (hasMedia || !needsPhoto) &&
+    photos.every((p) => p.upload.state === "done") &&
+    (!video || video.upload.state === "done");
+  const storyTooMany = isStory && photos.length > 1;
+  const storyTooLong = isStory && !!video && video.duration > 60;
   const current = photos[Math.min(slide, Math.max(0, photos.length - 1))];
 
   const update = (id: string, patch: Partial<Photo>) =>
@@ -102,9 +149,61 @@ export function ComposeForm({
     }
   };
 
+  const addVideo = async (f: File) => {
+    if (f.size > MAX_BYTES) return setPickError(`${f.name} is over 50 MB. Export it smaller (1080p is plenty).`);
+    const url = URL.createObjectURL(f);
+    const meta = await new Promise<{ duration: number; width: number; height: number }>((resolve) => {
+      const el = document.createElement("video");
+      el.preload = "metadata";
+      el.onloadedmetadata = () => resolve({ duration: el.duration, width: el.videoWidth, height: el.videoHeight });
+      el.onerror = () => resolve({ duration: 0, width: 0, height: 0 });
+      el.src = url;
+    });
+    if (meta.duration && meta.duration < 3) {
+      URL.revokeObjectURL(url);
+      return setPickError("That video is shorter than 3 seconds. Instagram needs at least 3.");
+    }
+    if (meta.duration > 900) {
+      URL.revokeObjectURL(url);
+      return setPickError("That video is longer than 15 minutes, Instagram's limit for Reels.");
+    }
+    const v: Video = { url, name: f.name, size: f.size, ...meta, upload: { state: "uploading", progress: 0 } };
+    setVideo(v);
+    setFormat((fm) => (fm === "story" ? "story" : "reel"));
+    const ticket = await startUpload(f.type, f.size);
+    if (!ticket.ok) return setVideo((x) => x && { ...x, upload: { state: "error", message: ticket.message } });
+    try {
+      await putWithProgress(ticket.signedUrl, f, (progress) =>
+        setVideo((x) => x && { ...x, upload: { state: "uploading", progress } }),
+      );
+      setVideo((x) => x && { ...x, upload: { state: "done", path: ticket.path } });
+    } catch (err) {
+      setVideo(
+        (x) =>
+          x && { ...x, upload: { state: "error", message: err instanceof Error ? err.message : "Upload failed." } },
+      );
+    }
+  };
+
+  const removeVideo = () => {
+    if (!video) return;
+    if (video.url.startsWith("blob:")) URL.revokeObjectURL(video.url);
+    if (video.upload.state === "done" && !video.upload.path.startsWith("existing:"))
+      void discardUpload(video.upload.path);
+    setVideo(null);
+    setFormat((fm) => (fm === "story" ? "story" : "feed"));
+  };
+
   const addPhotos = (files: FileList | null) => {
     setPickError(null);
     if (!files || files.length === 0) return;
+    const videos = Array.from(files).filter((f) => VIDEO_TYPES.includes(f.type));
+    if (videos.length > 0) {
+      if (photos.length > 0 || files.length > 1 || video)
+        return setPickError("A post can have photos or one video, not both. Choose the video on its own.");
+      return void addVideo(videos[0]);
+    }
+    if (video) return setPickError("This post already has a video. Remove it to use photos instead.");
     const room = MAX_PHOTOS - photos.length;
     const chosen = Array.from(files);
     if (chosen.length > room)
@@ -112,7 +211,7 @@ export function ComposeForm({
     const added: { photo: Photo; file: File }[] = [];
     for (const f of chosen.slice(0, Math.max(0, room))) {
       if (!ACCEPTED.includes(f.type)) {
-        setPickError(`${f.name}: use a JPG, PNG or WebP photo. Videos are coming soon.`);
+        setPickError(`${f.name}: use a JPG, PNG or WebP photo, or an MP4 or MOV video.`);
         continue;
       }
       if (f.size > MAX_BYTES) {
@@ -172,7 +271,9 @@ export function ComposeForm({
                 <li key={r.username}>
                   {r.username}:{" "}
                   {r.ok ? (
-                    r.permalink ? (
+                    r.processing ? (
+                      "Instagram is processing the video. It usually goes live within a few minutes; you'll get a notification."
+                    ) : r.permalink ? (
                       <a href={r.permalink} target="_blank" rel="noreferrer">
                         view post
                       </a>
@@ -235,9 +336,7 @@ export function ComposeForm({
                   checked={selected.includes(a.id)}
                   onChange={(e) => setSelected((s) => (e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id)))}
                 />
-                <span className="avatar" aria-hidden="true">
-                  {a.username.charAt(0)}
-                </span>
+                <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={34} />
                 <span>
                   {a.platform === "instagram" ? `@${a.username}` : a.username}
                   <span className="hint" style={{ display: "block", lineHeight: 1.2 }}>
@@ -250,29 +349,46 @@ export function ComposeForm({
 
           <div className="field">
             <span className="row">
-              Photos
+              {video ? "Video" : "Photos or video"}
               <span className="hint">
-                {photos.length > 0
-                  ? `${photos.length} of ${MAX_PHOTOS}`
-                  : `Up to ${MAX_PHOTOS} · a carousel if more than one`}
+                {video
+                  ? video.duration
+                    ? fmtDuration(video.duration)
+                    : ""
+                  : photos.length > 0
+                    ? `${photos.length} of ${MAX_PHOTOS}`
+                    : `Up to ${MAX_PHOTOS} photos, or 1 video`}
               </span>
             </span>
-            {photos.length === 0 ? (
+            {video ? (
+              <div className="video-tile">
+                <video src={video.url} muted playsInline controls preload="metadata" />
+                {video.upload.state === "uploading" && (
+                  <div className="flyer-bar" aria-label={`Uploading ${video.upload.progress}%`}>
+                    <span style={{ width: `${video.upload.progress}%` }} />
+                  </div>
+                )}
+                <button type="button" className="flyer-x" aria-label="Remove video" onClick={removeVideo}>
+                  <X aria-hidden="true" />
+                </button>
+                {video.upload.state === "error" && <p className="notice error">{video.upload.message}</p>}
+              </div>
+            ) : photos.length === 0 ? (
               <label className="dropzone">
                 <input
                   type="file"
                   multiple
-                  accept="image/jpeg,image/png,image/webp"
-                  aria-label="Choose photos"
+                  accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
+                  aria-label="Choose photos or a video"
                   onChange={(e) => {
                     addPhotos(e.target.files);
                     e.target.value = "";
                   }}
                 />
                 <ImagePlus aria-hidden="true" />
-                <b style={{ color: "var(--text)" }}>Choose photos</b>
+                <b style={{ color: "var(--text)" }}>Choose photos or a video</b>
                 <span>From your computer, or your gallery or camera on a phone</span>
-                <span className="hint">JPG, PNG or WebP, up to 50 MB each</span>
+                <span className="hint">Photos: JPG, PNG or WebP · Video: MP4 or MOV · up to 50 MB each</span>
               </label>
             ) : (
               <PhotoGrid
@@ -308,6 +424,16 @@ export function ComposeForm({
                 <input key={p.id} type="hidden" name="upload_path" value={p.upload.path} />
               ) : null,
             )}
+            {video?.upload.state === "done" && (
+              <>
+                <input type="hidden" name="video_path" value={video.upload.path} />
+                <input
+                  type="hidden"
+                  name="video_meta"
+                  value={JSON.stringify({ duration: video.duration, width: video.width, height: video.height })}
+                />
+              </>
+            )}
             {photos.some((p) => p.upload.state === "error") && (
               <p className="notice error">Some photos didn&apos;t upload. Remove them with the ✕ and try again.</p>
             )}
@@ -320,8 +446,11 @@ export function ComposeForm({
             {outOfRange && (
               <fieldset className="radio-row fit-choice">
                 <legend>
-                  {photos.length > 1 ? "The first photo" : "This photo"} is{" "}
-                  {first!.ratio! < MIN_RATIO ? "taller" : "wider"} than Instagram allows. How should it fit?
+                  {isStory
+                    ? "Stories are tall (9:16) and this photo isn't. How should it fit?"
+                    : `${photos.length > 1 ? "The first photo" : "This photo"} is ${
+                        first!.ratio! < MIN_RATIO ? "taller" : "wider"
+                      } than Instagram allows. How should it fit?`}
                 </legend>
                 <label className="choice">
                   <input
@@ -354,6 +483,48 @@ export function ComposeForm({
               </fieldset>
             )}
           </div>
+
+          {(hasMedia || isStory) && (
+            <fieldset className="radio-row">
+              <legend>Post as</legend>
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="format_ui"
+                  checked={!isStory}
+                  onChange={() => setFormat(video ? "reel" : "feed")}
+                />
+                {video ? "Reel" : photos.length > 1 ? "Carousel post" : "Feed post"}
+              </label>
+              <label className="choice">
+                <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
+                Story
+              </label>
+            </fieldset>
+          )}
+          <input
+            type="hidden"
+            name="format"
+            value={video ? (isStory ? "story" : "reel") : isStory ? "story" : "feed"}
+          />
+          {isStory && (
+            <p className="hint" style={{ marginTop: -8 }}>
+              Instagram Stories disappear after 24 hours and don&apos;t show a caption. Stickers, music and links
+              can&apos;t be added from other apps. LinkedIn has no Stories, so it gets a normal post.
+            </p>
+          )}
+          {storyTooMany && (
+            <p className="notice error">A Story is one photo. Remove the extra photos or post a carousel.</p>
+          )}
+          {storyTooLong && (
+            <p className="notice error">Stories can be up to 60 seconds. Trim the video or post it as a Reel.</p>
+          )}
+          {video && !isStory && (
+            <p className="hint" style={{ marginTop: -8 }}>
+              Reels look best tall (9:16). Instagram takes a few minutes to process videos, so it may go live a little
+              after you post. You&apos;ll get a notification.
+            </p>
+          )}
 
           <label className="field">
             <span className="row">
@@ -414,10 +585,23 @@ export function ComposeForm({
               </span>
               {previewAccount?.username}
             </div>
-            {photos.length > 0 ? (
+            {video ? (
+              <div
+                className="video-preview"
+                style={{
+                  aspectRatio: isStory
+                    ? "9 / 16"
+                    : video.width && video.height
+                      ? `${video.width} / ${video.height}`
+                      : "9 / 16",
+                }}
+              >
+                <video src={video.url} muted playsInline loop autoPlay controls />
+              </div>
+            ) : photos.length > 0 ? (
               <CarouselPreview photos={photos} ratio={previewRatio} fit={fit} index={slide} onIndexChange={setSlide} />
             ) : (
-              <div className="ig-empty">Your photos appear here</div>
+              <div className="ig-empty">Your photos or video appear here</div>
             )}
             {photos.length > 1 && (
               <div className="ig-dots" aria-hidden="true">
@@ -447,10 +631,14 @@ export function ComposeForm({
         <button
           type="submit"
           className="grow"
-          disabled={pending || uploading || !allUploaded || over || selected.length === 0}
+          disabled={
+            pending || uploading || !allUploaded || over || selected.length === 0 || storyTooMany || storyTooLong
+          }
         >
           {uploading
-            ? "Uploading photos…"
+            ? video
+              ? "Uploading video…"
+              : "Uploading photos…"
             : pending
               ? when === "now"
                 ? "Publishing… (up to a minute)"

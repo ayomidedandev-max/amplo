@@ -52,7 +52,11 @@ export async function getLinkedInProfile(accessToken: string) {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.sub) throw new LinkedInError("Couldn't read your LinkedIn profile.", res.status, body);
-  return { id: body.sub as string, name: (body.name as string) || "LinkedIn member" };
+  return {
+    id: body.sub as string,
+    name: (body.name as string) || "LinkedIn member",
+    picture: (body.picture as string | undefined) ?? null,
+  };
 }
 
 async function api(path: string, accessToken: string, init: RequestInit = {}) {
@@ -112,14 +116,66 @@ async function uploadImage(accessToken: string, owner: string, imageUrl: string)
   return value.image;
 }
 
-/** Posts to the member's profile: text only, one photo, or several (2–20). */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Uploads a video in the parts LinkedIn asks for, then waits (briefly) for LinkedIn to process it. */
+async function uploadVideo(accessToken: string, owner: string, videoUrl: string) {
+  const file = await fetch(videoUrl);
+  if (!file.ok) throw new LinkedInError("Couldn't read the video to send to LinkedIn.");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const init = await api("videos?action=initializeUpload", accessToken, {
+    method: "POST",
+    body: JSON.stringify({
+      initializeUploadRequest: { owner, fileSizeBytes: bytes.length, uploadCaptions: false, uploadThumbnail: false },
+    }),
+  });
+  const { value } = (await init.json()) as {
+    value: {
+      video: string;
+      uploadToken?: string;
+      uploadInstructions: { uploadUrl: string; firstByte: number; lastByte: number }[];
+    };
+  };
+  const etags: string[] = [];
+  for (const part of value.uploadInstructions) {
+    const put = await fetch(part.uploadUrl, {
+      method: "PUT",
+      headers: { "content-type": "application/octet-stream" },
+      body: bytes.subarray(part.firstByte, part.lastByte + 1),
+    });
+    if (!put.ok) throw new LinkedInError(`LinkedIn didn't accept the video (HTTP ${put.status}).`, put.status);
+    etags.push(put.headers.get("etag") ?? "");
+  }
+  await api("videos?action=finalizeUpload", accessToken, {
+    method: "POST",
+    body: JSON.stringify({
+      finalizeUploadRequest: { video: value.video, uploadToken: value.uploadToken ?? "", uploadedPartIds: etags },
+    }),
+  });
+  // LinkedIn processes the video; give it up to ~40 s so the post doesn't go out before the video is ready.
+  for (let i = 0; i < 20; i++) {
+    const res = await api(`videos/${encodeURIComponent(value.video)}`, accessToken, { method: "GET" });
+    const info = (await res.json().catch(() => ({}))) as { status?: string };
+    if (info.status === "AVAILABLE") break;
+    if (info.status === "PROCESSING_FAILED") throw new LinkedInError("LinkedIn couldn't process the video.");
+    await sleep(2000);
+  }
+  return value.video;
+}
+
+/** Posts to the member's profile: text only, one photo, several photos (2–20), or one video. */
 export async function publishLinkedIn(opts: {
   accessToken: string;
   personId: string;
   caption: string;
   imageUrls: string[];
+  videoUrl?: string | null;
 }): Promise<{ postUrn: string; permalink: string }> {
   const author = `urn:li:person:${opts.personId}`;
+  if (opts.videoUrl) {
+    const video = await uploadVideo(opts.accessToken, author, opts.videoUrl);
+    return createPost(opts.accessToken, author, opts.caption, { media: { id: video } });
+  }
   const images: string[] = [];
   for (const url of opts.imageUrls.slice(0, 20)) images.push(await uploadImage(opts.accessToken, author, url));
   const content =
@@ -128,11 +184,15 @@ export async function publishLinkedIn(opts: {
       : images.length === 1
         ? { media: { id: images[0] } }
         : { multiImage: { images: images.map((id) => ({ id, altText: "" })) } };
-  const res = await api("posts", opts.accessToken, {
+  return createPost(opts.accessToken, author, opts.caption, content);
+}
+
+async function createPost(accessToken: string, author: string, caption: string, content?: object) {
+  const res = await api("posts", accessToken, {
     method: "POST",
     body: JSON.stringify({
       author,
-      commentary: toLittleText(opts.caption),
+      commentary: toLittleText(caption),
       visibility: "PUBLIC",
       distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
       ...(content ? { content } : {}),

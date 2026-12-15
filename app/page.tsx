@@ -1,5 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
+import { Mail } from "lucide-react";
 import Link from "next/link";
+import { GoogleLogo } from "@/components/google-logo";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { missingEnv } from "@/lib/config";
@@ -36,9 +38,19 @@ export default async function Landing() {
             </ul>
           </section>
         ) : (
-          <Link className="button block" href="/login">
-            Get started
-          </Link>
+          <div className="stack-sm">
+            <a className="button secondary block google" href="/auth/google">
+              <GoogleLogo />
+              Continue with Google
+            </a>
+            <Link className="button block" href="/login#email">
+              <Mail aria-hidden="true" />
+              Use email
+            </Link>
+            <p className="small muted" style={{ textAlign: "center" }}>
+              New or returning, it&apos;s the same button. No password needed.
+            </p>
+          </div>
         )}
         <p className="small muted" style={{ textAlign: "center" }}>
           <Link href="/privacy" className="muted">

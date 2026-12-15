@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isValidCronRequest } from "@/lib/cron-secret";
 import { decrypt } from "@/lib/crypto";
 import { instagramMediaExists } from "@/lib/meta";
+import { refreshProfiles } from "@/lib/avatars";
 import { notify, snippet } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -86,6 +87,9 @@ export async function POST(request: NextRequest) {
         });
     }
   }
+
+  // Keep profile names and pictures fresh.
+  await refreshProfiles(10);
 
   // Logins that run out within 7 days (LinkedIn's last 60 days): warn the admins once.
   const { data: expiring } = await admin

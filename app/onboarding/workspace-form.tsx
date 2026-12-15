@@ -1,21 +1,31 @@
 "use client";
 
 import { APP_NAME } from "@/lib/brand";
-import { useActionState } from "react";
+import { ArrowRight } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
 import { createWorkspace, type WorkspaceState } from "./actions";
 
+/** Step 2: just the name and what the organization does. */
 export function WorkspaceForm() {
   const [state, action, pending] = useActionState<WorkspaceState, FormData>(createWorkspace, { status: "idle" });
+  const [tz, setTz] = useState("Africa/Lagos");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Lagos");
+  }, []);
   return (
     <form action={action} className="form">
       <label className="field">
-        Association name
-        <input name="name" type="text" required maxLength={120} placeholder="e.g. Law Students' Association" />
-      </label>
-      <label className="field">
-        Company or organization
-        <span className="hint">The school, company or body you belong to</span>
-        <input name="parent" type="text" maxLength={160} placeholder="e.g. University of Lagos" />
+        Workspace name
+        <span className="hint">Usually your association&apos;s name</span>
+        <input
+          name="name"
+          type="text"
+          required
+          maxLength={120}
+          autoFocus
+          placeholder="e.g. Law Students' Association"
+        />
       </label>
       <label className="field">
         What does your organization do?
@@ -28,31 +38,11 @@ export function WorkspaceForm() {
           <option value="other">Other</option>
         </select>
       </label>
-      <label className="field">
-        <span>
-          Describe it in one line <span className="hint">Optional</span>
-        </span>
-        <input
-          name="description"
-          type="text"
-          maxLength={280}
-          placeholder="e.g. Representing law students at UNILAG since 1962"
-        />
-      </label>
-      <label className="field">
-        Time zone
-        <span className="hint">Used for scheduling</span>
-        <select name="timezone" defaultValue="Africa/Lagos">
-          <option value="Africa/Lagos">Africa/Lagos (WAT)</option>
-          <option value="Africa/Accra">Africa/Accra (GMT)</option>
-          <option value="Africa/Nairobi">Africa/Nairobi (EAT)</option>
-          <option value="Africa/Johannesburg">Africa/Johannesburg (SAST)</option>
-          <option value="Europe/London">Europe/London</option>
-        </select>
-      </label>
+      <input type="hidden" name="timezone" value={tz} />
       {state.status === "error" && <p className="notice error">{state.message}</p>}
       <button type="submit" className="block" disabled={pending}>
         {pending ? "Creating your workspace…" : "Continue"}
+        <ArrowRight aria-hidden="true" />
       </button>
     </form>
   );

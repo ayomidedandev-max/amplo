@@ -3,7 +3,7 @@
 
 import { config } from "./config";
 
-export type InstagramAccount = { id: string; username: string };
+export type InstagramAccount = { id: string; username: string; profile_picture_url?: string };
 
 export class MetaError extends Error {
   constructor(
@@ -75,7 +75,7 @@ export async function exchangeCode(code: string): Promise<{ accessToken: string;
 /** The Instagram professional accounts the person allowed Stack to use. */
 export async function getInstagramAccounts(accessToken: string): Promise<InstagramAccount[]> {
   const data = await graphGet<{ data: InstagramAccount[] }>("me/assigned_instagram_accounts", {
-    fields: "id,username",
+    fields: "id,username,profile_picture_url",
     access_token: accessToken,
   });
   return data.data ?? [];
@@ -101,7 +101,7 @@ async function waitUntilReady(containerId: string, accessToken: string, timeoutM
   }
 }
 
-async function publishContainer(igUserId: string, containerId: string, accessToken: string) {
+export async function publishContainer(igUserId: string, containerId: string, accessToken: string) {
   const published = await graphPost<{ id: string }>(`${igUserId}/media_publish`, {
     creation_id: containerId,
     access_token: accessToken,
@@ -134,6 +134,54 @@ export async function publishImage(opts: {
   });
   await waitUntilReady(container.id, accessToken);
   return publishContainer(igUserId, container.id, accessToken);
+}
+
+/** Current profile name and picture of a connected Instagram account. */
+export async function getInstagramProfile(igUserId: string, accessToken: string) {
+  return graphGet<{ username?: string; profile_picture_url?: string }>(igUserId, {
+    fields: "username,profile_picture_url",
+    access_token: accessToken,
+  });
+}
+
+/** Publishes one photo as a Story (Stories ignore captions). */
+export async function publishStoryImage(opts: { accessToken: string; igUserId: string; imageUrl: string }) {
+  const container = await graphPost<{ id: string }>(`${opts.igUserId}/media`, {
+    media_type: "STORIES",
+    image_url: opts.imageUrl,
+    access_token: opts.accessToken,
+  });
+  await waitUntilReady(container.id, opts.accessToken);
+  return publishContainer(opts.igUserId, container.id, opts.accessToken);
+}
+
+/**
+ * Starts a video upload: Instagram fetches the video from our public link and processes it, which can take minutes.
+ * Returns the container id; check it later with getContainerStatus, then publishContainer.
+ */
+export async function createVideoContainer(opts: {
+  accessToken: string;
+  igUserId: string;
+  videoUrl: string;
+  caption: string;
+  as: "REELS" | "STORIES";
+  coverUrl?: string | null;
+}) {
+  const container = await graphPost<{ id: string }>(`${opts.igUserId}/media`, {
+    media_type: opts.as,
+    video_url: opts.videoUrl,
+    ...(opts.as === "REELS" ? { caption: opts.caption, share_to_feed: "true" } : {}),
+    access_token: opts.accessToken,
+  });
+  return container.id;
+}
+
+/** FINISHED, IN_PROGRESS, ERROR, EXPIRED or PUBLISHED (plus Meta's explanation when it failed). */
+export async function getContainerStatus(containerId: string, accessToken: string) {
+  return graphGet<{ status_code?: string; status?: string }>(containerId, {
+    fields: "status_code,status",
+    access_token: accessToken,
+  });
 }
 
 /** Publishes a carousel (2–10 images): one container per image, one for the carousel, then publish. */

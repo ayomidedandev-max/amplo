@@ -12,7 +12,7 @@ async function ownPost(id: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("posts")
-    .select("id, organization_id, caption, status, deleted_at")
+    .select("id, organization_id, caption, status, deleted_at, format")
     .eq("id", id)
     .eq("organization_id", org.id)
     .maybeSingle();
@@ -105,28 +105,37 @@ export async function postAgain(formData: FormData) {
       return (a as { status?: string } | null)?.status !== "disconnected";
     })
     .map((v) => v.social_account_id as string);
-  if (!media?.length || accounts.length === 0) return;
+  if (accounts.length === 0) return;
 
   const { data: copy } = await found.supabase
     .from("posts")
-    .insert({ organization_id: org.id, created_by: user.id, caption: found.post.caption, status: "publishing" })
+    .insert({
+      organization_id: org.id,
+      created_by: user.id,
+      caption: found.post.caption,
+      format: found.post.format ?? "feed",
+      status: "publishing",
+    })
     .select("id")
     .single();
   if (!copy) return;
-  await admin.from("media").insert(
-    media.map((m) => ({
-      organization_id: org.id,
-      post_id: copy.id,
-      storage_path: m.storage_path,
-      public_url: m.public_url,
-      mime_type: m.mime_type,
-      width: m.width,
-      height: m.height,
-      bytes: m.bytes,
-      position: m.position,
-      created_by: user.id,
-    })),
-  );
+  if (media?.length)
+    await admin.from("media").insert(
+      media.map((m) => ({
+        organization_id: org.id,
+        post_id: copy.id,
+        storage_path: m.storage_path,
+        public_url: m.public_url,
+        mime_type: m.mime_type,
+        kind: m.kind ?? "image",
+        duration_seconds: m.duration_seconds ?? null,
+        width: m.width,
+        height: m.height,
+        bytes: m.bytes,
+        position: m.position,
+        created_by: user.id,
+      })),
+    );
   await admin
     .from("post_variants")
     .insert(accounts.map((id) => ({ post_id: copy.id, social_account_id: id, status: "pending" })));

@@ -13,6 +13,8 @@ export type Organization = {
   kind: string;
   description: string | null;
   timezone: string;
+  logo_url: string | null;
+  onboarded_at: string | null;
 };
 export type Workspace = Organization & { role: "admin" | "editor" };
 
@@ -36,7 +38,9 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("memberships")
-    .select("role, created_at, organizations(id, name, parent_organization, kind, description, timezone)")
+    .select(
+      "role, created_at, organizations(id, name, parent_organization, kind, description, timezone, logo_url, onboarded_at)",
+    )
     .eq("user_id", userId)
     .order("created_at", { ascending: true });
   if (error) throw error;

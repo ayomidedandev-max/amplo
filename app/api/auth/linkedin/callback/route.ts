@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { encrypt } from "@/lib/crypto";
 import { exchangeLinkedInCode, getLinkedInProfile, LinkedInError } from "@/lib/linkedin";
+import { saveAvatar } from "@/lib/avatars";
+import { afterConnect } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/workspace";
 
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
   try {
     const { accessToken, expiresAt } = await exchangeLinkedInCode(code);
     const profile = await getLinkedInProfile(accessToken);
-    const { error } = await createAdminClient()
+    const { data: saved, error } = await createAdminClient()
       .from("social_accounts")
       .upsert(
         {
@@ -50,9 +52,12 @@ export async function GET(request: NextRequest) {
           updated_at: new Date().toISOString(),
         },
         { onConflict: "organization_id,platform,external_id" },
-      );
+      )
+      .select("id")
+      .single();
     if (error) throw error;
-    return go("/home", { connected: `${profile.name} on LinkedIn` });
+    if (saved) await saveAvatar(saved.id, profile.picture);
+    return go(await afterConnect(org.id), { connected: `${profile.name} on LinkedIn` });
   } catch (err) {
     console.error("LinkedIn callback failed", err instanceof LinkedInError ? err.details : err);
     return fail(`Could not finish connecting LinkedIn: ${err instanceof Error ? err.message : "unknown error"}`);

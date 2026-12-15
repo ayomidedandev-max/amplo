@@ -1,6 +1,8 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Link2 } from "lucide-react";
+import { ArrowRight, Link2 } from "lucide-react";
+import { AccountsRow } from "@/components/account-avatar";
+import { createClient } from "@/lib/supabase/server";
 import { OnboardShell } from "@/components/onboard-shell";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -10,16 +12,25 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
   const { org } = await requireWorkspace();
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : null;
+  const connected = typeof params.connected === "string" ? params.connected : null;
+  const supabase = await createClient();
+  const { data: accounts } = await supabase
+    .from("social_account_summaries")
+    .select("id, platform, username, status, avatar_url")
+    .eq("organization_id", org.id)
+    .order("created_at");
+  const next = org.onboarded_at ? "/home" : "/onboarding/team";
   return (
-    <OnboardShell step={3} back="/home">
+    <OnboardShell step={5} back="/onboarding/icon">
       <div className="stack-sm">
-        <p className="eyebrow desktop-only">Step 3 of 3</p>
         <h1>Connect your accounts</h1>
         <p className="muted">
           {APP_NAME} posts for you. We never see your password, and you can disconnect at any time.
         </p>
       </div>
       {error && <p className="notice error">{error}</p>}
+      {connected && <p className="notice success">Connected {connected}.</p>}
+      {accounts && accounts.length > 0 && <AccountsRow accounts={accounts} canAdd={false} />}
       {org.role !== "admin" && (
         <p className="notice info">Only admins can connect accounts. Ask an admin of {org.name} to do this step.</p>
       )}
@@ -68,9 +79,15 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
           </div>
         </div>
       </div>
-      <Link href="/home" className="muted" style={{ textAlign: "center" }}>
-        I&apos;ll do this later
-      </Link>
+      {accounts && accounts.length > 0 ? (
+        <Link href={next} className="button block">
+          Continue <ArrowRight aria-hidden="true" />
+        </Link>
+      ) : (
+        <Link href={next} className="muted" style={{ textAlign: "center" }}>
+          I&apos;ll do this later
+        </Link>
+      )}
     </OnboardShell>
   );
 }

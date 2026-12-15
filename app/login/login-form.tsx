@@ -1,5 +1,6 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import { useActionState } from "react";
 import { sendSignInLink, type LoginState } from "./actions";
 
@@ -22,7 +23,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
   }
 
   return (
-    <form action={action} className="form">
+    <form action={action} className="form" id="email">
       <label className="field">
         Email
         <input
@@ -38,6 +39,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
       {state.status === "error" && <p className="notice error">{state.message}</p>}
       <button type="submit" className="block" disabled={pending}>
         {pending ? "Sending…" : "Email me a sign-in link"}
+        <Mail aria-hidden="true" />
       </button>
     </form>
   );

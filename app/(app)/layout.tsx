@@ -19,9 +19,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="app">
       <aside className="sidebar">
         <Link href="/home" className="brand">
-          <span className="avatar square" aria-hidden="true">
-            {initial}
-          </span>
+          <WorkspaceIcon logo={org.logo_url} initial={initial} />
           <span>
             <span className="brand-name" style={{ display: "block" }}>
               {APP_NAME}
@@ -54,9 +52,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="content">
         <header className="mobile-top">
           <Link href="/home" className="brand" style={{ padding: 0 }}>
-            <span className="avatar square" aria-hidden="true">
-              {initial}
-            </span>
+            <WorkspaceIcon logo={org.logo_url} initial={initial} />
             <span className="brand-name">{APP_NAME}</span>
           </Link>
           <span className="small muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -67,5 +63,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </div>
       <TabBar unread={unread ?? 0} />
     </div>
+  );
+}
+
+function WorkspaceIcon({ logo, initial }: { logo: string | null; initial: string }) {
+  return logo ? (
+    <span className="avatar square has-logo" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo} alt="" />
+    </span>
+  ) : (
+    <span className="avatar square" aria-hidden="true">
+      {initial}
+    </span>
   );
 }

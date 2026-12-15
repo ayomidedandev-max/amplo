@@ -1,3 +1,4 @@
+import { GoogleLogo } from "@/components/google-logo";
 import { APP_NAME } from "@/lib/brand";
 import { LoginForm } from "./login-form";
 
@@ -28,6 +29,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
             className="button secondary block google"
             href={`/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`}
           >
+            <GoogleLogo />
             Continue with Google
           </a>
           <div className="divider">

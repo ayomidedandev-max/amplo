@@ -2,6 +2,8 @@
 
 import {
   ACCEPTED_IMAGES,
+  ACCEPTED_VIDEOS,
+  confirmVideo,
   MAX_UPLOAD_BYTES,
   createUploadTicket,
   deleteOriginal,
@@ -31,9 +33,16 @@ export async function startUpload(
   size: number,
 ): Promise<{ ok: true; path: string; signedUrl: string } | { ok: false; message: string }> {
   const { org } = await requireWorkspace();
-  if (!ACCEPTED_IMAGES.includes(contentType))
-    return { ok: false, message: "Use a JPG, PNG or WebP photo. Videos are coming soon." };
-  if (size > MAX_UPLOAD_BYTES) return { ok: false, message: "That photo is over 50 MB. Choose a smaller one." };
+  const isVideo = ACCEPTED_VIDEOS.includes(contentType);
+  if (!ACCEPTED_IMAGES.includes(contentType) && !isVideo)
+    return { ok: false, message: "Use a JPG, PNG or WebP photo, or an MP4 or MOV video." };
+  if (size > MAX_UPLOAD_BYTES)
+    return {
+      ok: false,
+      message: isVideo
+        ? "That video is over 50 MB. Export it smaller (1080p is plenty) and try again."
+        : "That photo is over 50 MB. Choose a smaller one.",
+    };
   try {
     return { ok: true, ...(await createUploadTicket(org.id, contentType)) };
   } catch (err) {
@@ -44,7 +53,8 @@ export async function startUpload(
 /** Removes a photo the person uploaded but then took out of the post. */
 export async function discardUpload(path: string) {
   const { org } = await requireWorkspace();
-  if (path.startsWith(`originals/${org.id}/`) && !path.includes("..")) await deleteOriginal(path);
+  if ((path.startsWith(`originals/${org.id}/`) || path.startsWith(`videos/${org.id}/`)) && !path.includes(".."))
+    await deleteOriginal(path);
 }
 
 export async function savePost(_prev: ComposeState, formData: FormData): Promise<ComposeState> {
@@ -61,7 +71,38 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   let caption = String(formData.get("caption") || "").trim();
   if (hashtags.length) caption = `${caption}\n\n${hashtags.join(" ")}`.trim();
 
+  // A video post: one video, no photos. "existing:<mediaId>" when editing a post that already has it.
+  const videoRef = String(formData.get("video_path") || "");
+  let videoMeta: { duration: number; width: number; height: number } | null = null;
+  try {
+    videoMeta = videoRef ? JSON.parse(String(formData.get("video_meta") || "null")) : null;
+  } catch {
+    videoMeta = null;
+  }
+  const requestedFormat = String(formData.get("format") || "feed");
+  const format: "feed" | "reel" | "story" = videoRef
+    ? requestedFormat === "story"
+      ? "story"
+      : "reel"
+    : requestedFormat === "story"
+      ? "story"
+      : "feed";
+
   if (accountIds.length === 0) return { status: "error", message: "Choose at least one account to post to." };
+  if (videoRef && uploadPaths.length > 0)
+    return { status: "error", message: "A post can have photos or one video, not both." };
+  if (format === "story" && uploadPaths.length > 1)
+    return { status: "error", message: "A Story is one photo or one video. Remove the extra photos." };
+  if (videoRef && !videoRef.startsWith("existing:")) {
+    const d = Number(videoMeta?.duration ?? 0);
+    if (format === "story" && d > 60)
+      return {
+        status: "error",
+        message: "Instagram Stories can be up to 60 seconds. Trim the video or post it as a Reel.",
+      };
+    if (format === "reel" && d > 0 && (d < 3 || d > 900))
+      return { status: "error", message: "Reels must be between 3 seconds and 15 minutes long." };
+  }
   if (uploadPaths.length > 10) return { status: "error", message: "Instagram allows up to 10 photos per post." };
   if (caption.length > 2200)
     return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
@@ -87,8 +128,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (!accounts || accounts.length !== accountIds.length) {
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
   }
-  if (uploadPaths.length === 0 && accounts.some((a) => a.platform === "instagram"))
-    return { status: "error", message: "Add a photo. Instagram posts need one (LinkedIn can be text only)." };
+  if (uploadPaths.length === 0 && !videoRef && accounts.some((a) => a.platform === "instagram"))
+    return { status: "error", message: "Add a photo or video. Instagram posts need one (LinkedIn can be text only)." };
 
   // Editing a scheduled post? Make sure it's ours and hasn't started publishing.
   const editId = String(formData.get("edit_post_id") || "");
@@ -100,6 +141,9 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     width: number;
     height: number;
     bytes: number;
+    kind: string;
+    mime_type: string;
+    duration_seconds: number | null;
   }[] = [];
   if (editId) {
     const { data: editing } = await supabase
@@ -114,7 +158,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     }
     const { data } = await admin
       .from("media")
-      .select("id, storage_path, public_url, width, height, bytes")
+      .select("id, storage_path, public_url, width, height, bytes, kind, mime_type, duration_seconds")
       .eq("post_id", editId);
     existingMedia = (data ?? []) as typeof existingMedia;
   }
@@ -122,12 +166,50 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   // 1. Prepare and store the photos now, so a scheduled post has everything it needs later.
   //    In a carousel, every photo takes the first photo's final shape (Instagram's rule).
   //    Items are either new uploads ("originals/…") or photos the post already has ("existing:<id>").
-  type Item = { reuseId?: string; path: string; publicUrl: string; width: number; height: number; bytes: number };
+  type Item = {
+    reuseId?: string;
+    path: string;
+    publicUrl: string;
+    width: number;
+    height: number;
+    bytes: number;
+    kind?: "image" | "video";
+    mime?: string;
+    duration?: number | null;
+  };
   const items: Item[] = [];
   const originalsToDelete: string[] = [];
   let adjusted: FitMode | null = null;
   try {
-    let targetRatio: number | undefined;
+    // Stories are tall (9:16); feed posts keep Instagram's 4:5 to 1.91:1 range.
+    let targetRatio: number | undefined = format === "story" ? 9 / 16 : undefined;
+    if (videoRef) {
+      if (videoRef.startsWith("existing:")) {
+        const m = existingMedia.find((x) => x.id === videoRef.slice("existing:".length) && x.kind === "video");
+        if (!m) return { status: "error", message: "The video is no longer available. Remove it and add it again." };
+        items.push({
+          reuseId: m.id,
+          path: m.storage_path,
+          publicUrl: m.public_url,
+          width: m.width,
+          height: m.height,
+          bytes: m.bytes,
+          kind: "video",
+        });
+      } else {
+        const v = await confirmVideo(org.id, videoRef);
+        items.push({
+          path: videoRef,
+          publicUrl: v.publicUrl,
+          width: Math.round(Number(videoMeta?.width ?? 0)) || 0,
+          height: Math.round(Number(videoMeta?.height ?? 0)) || 0,
+          bytes: v.bytes,
+          kind: "video",
+          mime: videoRef.endsWith(".mov") ? "video/quicktime" : "video/mp4",
+          duration: Number(videoMeta?.duration ?? 0) || null,
+        });
+      }
+    }
     for (const ref of uploadPaths) {
       if (ref.startsWith("existing:")) {
         const m = existingMedia.find((x) => x.id === ref.slice("existing:".length));
@@ -175,6 +257,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       .from("posts")
       .update({
         caption,
+        format,
         status: scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
         updated_at: new Date().toISOString(),
@@ -219,6 +302,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         organization_id: org.id,
         created_by: user.id,
         caption,
+        format,
         status: scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
       })
@@ -237,9 +321,11 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         post_id: postId,
         storage_path: item.path,
         public_url: item.publicUrl,
-        mime_type: "image/jpeg",
-        width: item.width,
-        height: item.height,
+        mime_type: item.mime ?? "image/jpeg",
+        kind: item.kind ?? "image",
+        duration_seconds: item.duration ?? null,
+        width: item.width || null,
+        height: item.height || null,
         bytes: item.bytes,
         position,
         created_by: user.id,
