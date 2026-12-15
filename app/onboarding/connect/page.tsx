@@ -84,8 +84,8 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
           Continue <ArrowRight aria-hidden="true" />
         </Link>
       ) : (
-        <Link href={next} className="muted" style={{ textAlign: "center" }}>
-          I&apos;ll do this later
+        <Link href={next} className="button secondary block">
+          Skip for now
         </Link>
       )}
     </OnboardShell>

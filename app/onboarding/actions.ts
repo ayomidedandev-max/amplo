@@ -33,11 +33,15 @@ export async function createWorkspace(_prev: WorkspaceState, formData: FormData)
   const tz = String(formData.get("timezone") || "");
   const timezone = tz && validZone(tz) ? tz : "Africa/Lagos";
 
+  const yourName = formData.has("your_name") ? String(formData.get("your_name") || "").trim() : null;
+  if (yourName !== null && !yourName) return { status: "error", message: "Type your name." };
+  if (yourName && yourName.length > 60) return { status: "error", message: "Keep your name under 60 characters." };
   if (!name) return { status: "error", message: "Give your workspace a name." };
   if (name.length > 120) return { status: "error", message: "The name can be at most 120 characters." };
   if (!KINDS.includes(kind)) return { status: "error", message: "Choose what your organization does." };
 
   const supabase = await createClient();
+  if (yourName) await supabase.auth.updateUser({ data: { display_name: yourName.replace(/\s+/g, " ") } });
   const { data: orgId, error } = await supabase.rpc("create_organization", {
     p_name: name,
     p_parent_organization: "",

@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
+import { displayName } from "@/lib/names";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { SidebarNav, TabBar } from "@/components/nav";
 import { createClient } from "@/lib/supabase/server";
@@ -38,11 +39,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="sidebar-foot">
           <Link href="/account" className="me" style={{ color: "inherit", textDecoration: "none" }}>
             <span className="avatar" aria-hidden="true">
-              {(user.email ?? "?").charAt(0).toUpperCase()}
+              {displayName(user).charAt(0).toUpperCase()}
             </span>
             <span style={{ minWidth: 0 }}>
               <span className="me-email" style={{ display: "block" }}>
-                {user.email}
+                {displayName(user)}
               </span>
               <span className="small muted">{org.role === "admin" ? "Admin" : "Editor"}</span>
             </span>
@@ -74,7 +75,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </Link>
           <Link href="/account" className="me-mini" aria-label="Your account">
             <span className="avatar" aria-hidden="true">
-              {(user.email ?? "?").charAt(0).toUpperCase()}
+              {displayName(user).charAt(0).toUpperCase()}
             </span>
           </Link>
         </header>

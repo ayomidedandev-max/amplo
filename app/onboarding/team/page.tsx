@@ -51,10 +51,16 @@ export default async function Team() {
         </div>
       )}
       <form action={finishOnboarding}>
-        <button type="submit" className="block">
-          {pending.length > 0 ? `Go to ${org.name}` : "Skip and go to my workspace"}
-          <ArrowRight aria-hidden="true" />
-        </button>
+        {pending.length > 0 ? (
+          <button type="submit" className="block">
+            Go to {org.name}
+            <ArrowRight aria-hidden="true" />
+          </button>
+        ) : (
+          <button type="submit" className="secondary block">
+            Skip for now
+          </button>
+        )}
       </form>
     </OnboardShell>
   );

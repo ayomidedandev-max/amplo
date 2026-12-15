@@ -17,6 +17,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
+import { chosenName, firstName } from "@/lib/names";
 import { AccountsRow } from "@/components/account-avatar";
 import { EventThumb } from "../events/event-date";
 import {
@@ -180,7 +181,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const coverMedia = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0];
   const handles = (p: Post) => p.post_variants.map((v) => usernames.get(v.social_account_id) ?? "account").join(", ");
   const hasAccounts = (accounts?.length ?? 0) > 0;
-  const name = (user.email ?? "").split("@")[0];
+  const name = firstName(user);
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -221,6 +222,11 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       {params.welcome && (
         <p className="notice success">
           Welcome to {org.name}! This is your Home: your accounts, what&apos;s coming up and what needs attention.
+        </p>
+      )}
+      {!chosenName(user) && (
+        <p className="notice info">
+          Add your name so your team sees it instead of your email. <Link href="/account">Add your name</Link>
         </p>
       )}
       {!params.welcome && org.role === "admin" && !org.onboarded_at && (

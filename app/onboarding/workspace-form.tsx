@@ -6,7 +6,7 @@ import { useActionState, useEffect, useState } from "react";
 import { createWorkspace, type WorkspaceState } from "./actions";
 
 /** Step 2: just the name and what the organization does. */
-export function WorkspaceForm({ another = false }: { another?: boolean }) {
+export function WorkspaceForm({ another = false, yourName }: { another?: boolean; yourName?: string | null }) {
   const [state, action, pending] = useActionState<WorkspaceState, FormData>(createWorkspace, { status: "idle" });
   const [tz, setTz] = useState("Africa/Lagos");
   useEffect(() => {
@@ -15,17 +15,24 @@ export function WorkspaceForm({ another = false }: { another?: boolean }) {
   }, []);
   return (
     <form action={action} className="form">
+      {yourName !== undefined && (
+        <label className="field">
+          Your name
+          <span className="hint">So your team sees a name, not your email</span>
+          <input
+            name="your_name"
+            type="text"
+            required
+            maxLength={60}
+            defaultValue={yourName ?? ""}
+            placeholder="e.g. Ayomide Daniel"
+          />
+        </label>
+      )}
       <label className="field">
         Workspace name
         <span className="hint">Usually your association&apos;s name</span>
-        <input
-          name="name"
-          type="text"
-          required
-          maxLength={120}
-          autoFocus
-          placeholder="e.g. Law Students' Association"
-        />
+        <input name="name" type="text" required maxLength={120} placeholder="e.g. Law Students' Association" />
       </label>
       <label className="field">
         What does your organization do?

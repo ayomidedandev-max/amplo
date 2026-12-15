@@ -1,5 +1,7 @@
 import { ArrowRightLeft, Check, LogOut, Pencil, Plus, Settings } from "lucide-react";
 import Link from "next/link";
+import { chosenName } from "@/lib/names";
+import { NameForm } from "./name-form";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
@@ -53,6 +55,7 @@ export default async function Account() {
             <span className="small muted">{viaGoogle ? "Signs in with Google" : "Signs in with an email link"}</span>
           </span>
         </div>
+        <NameForm current={name ?? ""} />
         <form action="/auth/signout" method="post">
           <button className="secondary small" type="submit">
             Sign out <LogOut aria-hidden="true" />

@@ -2,6 +2,7 @@ import { APP_NAME } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { OnboardShell } from "@/components/onboard-shell";
 import { getOrganization, requireUser } from "@/lib/workspace";
+import { chosenName } from "@/lib/names";
 import { WorkspaceForm } from "./workspace-form";
 
 export const metadata = { title: "Name your workspace" };
@@ -23,7 +24,7 @@ export default async function Onboarding({ searchParams }: PageProps<"/onboardin
           )}
         </p>
       </div>
-      <WorkspaceForm another={another} />
+      <WorkspaceForm another={another} yourName={another ? undefined : chosenName(user)} />
     </OnboardShell>
   );
 }

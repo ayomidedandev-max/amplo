@@ -1,0 +1,20 @@
+// How a person is shown in the app: the name they chose, else their Google name, else their email.
+type MaybeUser = { email?: string | null; user_metadata?: Record<string, unknown> | null } | null | undefined;
+
+export function chosenName(user: MaybeUser): string | null {
+  const m = (user?.user_metadata ?? {}) as { display_name?: string; full_name?: string; name?: string };
+  const n = (m.display_name || m.full_name || m.name || "").trim();
+  return n || null;
+}
+
+export function displayName(user: MaybeUser): string {
+  return chosenName(user) ?? user?.email ?? "Someone";
+}
+
+/** First name for greetings ("Good morning, Ayomide"). */
+export function firstName(user: MaybeUser): string {
+  const n = chosenName(user);
+  if (n) return n.split(/\s+/)[0];
+  const local = (user?.email ?? "").split("@")[0].split(/[._-]/)[0];
+  return local ? local.charAt(0).toUpperCase() + local.slice(1) : "there";
+}

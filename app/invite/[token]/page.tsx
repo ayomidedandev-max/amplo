@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { displayName } from "@/lib/names";
 import { notify } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUser, listWorkspaces, setActiveWorkspace } from "@/lib/workspace";
@@ -49,7 +50,7 @@ async function acceptInvite(formData: FormData) {
     invite.organization_id as string,
     {
       type: "invite_accepted",
-      title: `${user.email} joined ${invite.workspace}`,
+      title: `${displayName(user)} joined ${invite.workspace}`,
       body: `They're in as ${invite.role === "admin" ? "an admin" : "an editor"}.`,
       link: "/settings",
     },

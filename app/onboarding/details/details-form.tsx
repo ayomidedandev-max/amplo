@@ -73,7 +73,7 @@ export function DetailsForm({
         {pending ? "Saving…" : editing ? "Save" : "Continue"}
         {!editing && <ArrowRight aria-hidden="true" />}
       </button>
-      <Link href={editing ? "/settings" : "/onboarding/icon"} className="muted" style={{ textAlign: "center" }}>
+      <Link href={editing ? "/settings" : "/onboarding/icon"} className="button secondary block">
         {editing ? "Cancel" : "Skip for now"}
       </Link>
     </form>

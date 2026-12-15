@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
+import { chosenName } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
 import { Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
@@ -51,7 +52,12 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const members = await Promise.all(
     (memberships ?? []).map(async (m) => {
       const { data } = await admin.auth.admin.getUserById(m.user_id as string);
-      return { id: m.user_id as string, role: m.role as string, email: data.user?.email ?? "Unknown" };
+      return {
+        id: m.user_id as string,
+        role: m.role as string,
+        email: data.user?.email ?? "Unknown",
+        name: chosenName(data.user),
+      };
     }),
   );
   const pending = (invites ?? []).filter((i) => new Date(i.expires_at) > new Date());
@@ -124,13 +130,23 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           {members.map((m) => (
             <li key={m.id} style={{ alignItems: "center", flexWrap: "wrap" }}>
               <span className="avatar" aria-hidden="true">
-                {m.email.charAt(0)}
+                {(m.name ?? m.email).charAt(0).toUpperCase()}
               </span>
               <div className="item-body">
                 <b style={{ overflowWrap: "anywhere" }}>
-                  {m.email}
+                  {m.name ?? m.email}
                   {m.id === user.id && <span className="muted"> (you)</span>}
                 </b>
+                {m.name && (
+                  <span className="small muted" style={{ overflowWrap: "anywhere" }}>
+                    {m.email}
+                  </span>
+                )}
+                {!m.name && m.id === user.id && (
+                  <Link href="/account" className="small">
+                    Add your name
+                  </Link>
+                )}
               </div>
               {isAdmin ? (
                 <div className="row-start">
@@ -139,7 +155,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                     <select
                       name="role"
                       defaultValue={m.role}
-                      aria-label={`Role for ${m.email}`}
+                      aria-label={`Role for ${m.name ?? m.email}`}
                       style={{ width: "auto", minHeight: 36, padding: "4px 8px" }}
                     >
                       <option value="editor">Editor</option>
@@ -152,7 +168,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                   {m.id !== user.id && (
                     <form action={removeMember}>
                       <input type="hidden" name="user_id" value={m.id} />
-                      <button type="submit" className="danger small" aria-label={`Remove ${m.email}`}>
+                      <button type="submit" className="danger small" aria-label={`Remove ${m.name ?? m.email}`}>
                         Remove
                         <UserMinus aria-hidden="true" />
                       </button>
