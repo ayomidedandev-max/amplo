@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { tiktokCreatorInfo, type TikTokCreator } from "./actions";
 
@@ -108,7 +109,8 @@ export function TikTokPanel({
             </select>
             {info.privacyOptions.length === 1 && info.privacyOptions[0] === "SELF_ONLY" && (
               <span className="hint">
-                Until TikTok approves Stack, posts can only be private. Your TikTok account must also be set to private.
+                Until TikTok approves {APP_NAME}, posts can only be private. Your TikTok account must also be set to
+                private.
               </span>
             )}
           </label>

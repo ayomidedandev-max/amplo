@@ -76,7 +76,7 @@ export async function restorePost(formData: FormData) {
   refresh();
 }
 
-/** Removes a post from Stack right away instead of waiting 7 days. */
+/** Removes a post from the app right away instead of waiting 7 days. */
 export async function deletePostNow(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found || !found.post.deleted_at) return;

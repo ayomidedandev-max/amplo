@@ -535,7 +535,7 @@ function PostAgainButton({ id }: { id: string }) {
   );
 }
 
-/** "⋯" menu on each recent post: Archive or Delete (Stack only; Instagram isn't touched). */
+/** "⋯" menu on each recent post: Archive or Delete (the app only; Instagram isn't touched). */
 function PostMenu({ id }: { id: string }) {
   return (
     <details className="menu">

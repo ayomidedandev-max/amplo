@@ -1,5 +1,5 @@
-// Serves post media from Stack's own address. TikTok only downloads from websites the app owner has verified,
-// and Stack's files are stored on Supabase's domain, so they're passed through here.
+// Serves post media from the app's own address. TikTok only downloads from websites the app owner has verified,
+// and the app's files are stored on Supabase's domain, so they're passed through here.
 // Only files that are already public (post photos and videos) are served.
 import { config } from "@/lib/config";
 

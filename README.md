@@ -1,4 +1,4 @@
-# Stack
+# Amplo
 
 Write once, post everywhere — social media scheduling for student associations.
 

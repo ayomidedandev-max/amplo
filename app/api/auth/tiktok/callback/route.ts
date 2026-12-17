@@ -1,4 +1,5 @@
 // Step 2 of connecting TikTok: swap the code for tokens (stored encrypted) and save the account.
+import { APP_NAME } from "@/lib/brand";
 import { NextRequest, NextResponse } from "next/server";
 import { saveAvatar } from "@/lib/avatars";
 import { config } from "@/lib/config";
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     const needed = ["video.publish", "user.info.basic"];
     const granted = t.scope.split(",");
     if (!needed.every((s) => granted.includes(s)))
-      return fail("Stack needs permission to post. Connect TikTok again and leave every box ticked.");
+      return fail(`${APP_NAME} needs permission to post. Connect TikTok again and leave every box ticked.`);
     const profile = await getTikTokProfile(t.access_token);
     const { data: saved, error } = await createAdminClient()
       .from("social_accounts")

@@ -1,6 +1,6 @@
 import { config } from "@/lib/config";
 
-/** Turns a Supabase public file link into the same file served from Stack's own (verified) address. */
+/** Turns a Supabase public file link into the same file served from the app's own (verified) address. */
 export function viaStack(publicUrl: string) {
   const marker = "/storage/v1/object/public/media/";
   const i = publicUrl.indexOf(marker);

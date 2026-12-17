@@ -72,7 +72,7 @@ export async function exchangeCode(code: string): Promise<{ accessToken: string;
   };
 }
 
-/** The Instagram professional accounts the person allowed Stack to use. */
+/** The Instagram professional accounts the person allowed the app to use. */
 export async function getInstagramAccounts(accessToken: string): Promise<InstagramAccount[]> {
   const data = await graphGet<{ data: InstagramAccount[] }>("me/assigned_instagram_accounts", {
     fields: "id,username,profile_picture_url",

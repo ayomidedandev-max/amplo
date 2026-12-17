@@ -5,6 +5,8 @@ import { chosenName } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
 import { Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
+import { cookies } from "next/headers";
+import { ThemePicker } from "@/components/theme-picker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
@@ -28,6 +30,8 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const { user, org } = await requireWorkspace();
   const isAdmin = org.role === "admin";
   const supabase = await createClient();
+  const savedTheme = (await cookies()).get("theme")?.value;
+  const theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "auto";
   const admin = createAdminClient();
 
   const [{ data: accounts }, { data: memberships }, { data: invites }, { data: hashtagSets }] = await Promise.all([
@@ -231,6 +235,12 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         <Link href="/notifications" className="button secondary small" style={{ justifySelf: "start" }}>
           Notification settings
         </Link>
+      </section>
+
+      <section className="card stack-sm">
+        <h2>Appearance</h2>
+        <p className="small muted">Automatic matches your phone or computer. Your choice is saved on this device.</p>
+        <ThemePicker initial={theme} />
       </section>
 
       <section className="card stack-sm">

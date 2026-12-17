@@ -16,7 +16,7 @@ export default async function Landing() {
     <main className="auth">
       <div className="auth-card">
         <div className="stack-sm">
-          <span className="brand-name" style={{ fontSize: 22 }}>
+          <span className="brand-name" style={{ fontSize: 34 }}>
             {APP_NAME}
           </span>
           <h1>Write once. Post everywhere.</h1>

@@ -1,5 +1,8 @@
 import { APP_NAME } from "@/lib/brand";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import "@fontsource/syne/700.css";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,9 +10,18 @@ export const metadata: Metadata = {
   description: "Write once, post everywhere — social media for student associations.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fff8f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#14121f" },
+  ],
+};
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // "light" or "dark" if the person picked one in Settings; otherwise follow the phone.
+  const theme = (await cookies()).get("theme")?.value;
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme === "light" || theme === "dark" ? theme : undefined}>
       <body>{children}</body>
     </html>
   );

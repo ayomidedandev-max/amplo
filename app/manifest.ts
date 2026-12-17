@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Plan and post to your association's social accounts.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#f4f4f2",
-    theme_color: "#2563eb",
+    background_color: "#fff8f0",
+    theme_color: "#6c3bff",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

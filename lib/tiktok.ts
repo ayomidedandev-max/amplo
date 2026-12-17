@@ -1,5 +1,6 @@
 // TikTok: Login Kit (who you are) + Content Posting API (Direct Post).
 // Until TikTok audits the app, posts can only be private ("SELF_ONLY") and only sandbox test users can connect.
+import { APP_NAME } from "@/lib/brand";
 import "server-only";
 import { config } from "@/lib/config";
 
@@ -74,14 +75,11 @@ async function api<T>(path: string, accessToken: string, body?: unknown, method 
   if (!res.ok || (code && code !== "ok")) {
     const friendly: Record<string, string> = {
       access_token_invalid: "TikTok login expired. Reconnect TikTok in Settings.",
-      scope_not_authorized:
-        "Stack doesn't have permission to post to this TikTok account. Reconnect it and allow posting.",
+      scope_not_authorized: `${APP_NAME} doesn't have permission to post to this TikTok account. Reconnect it and allow posting.`,
       spam_risk_too_many_posts: "TikTok's daily posting limit for this account has been reached. Try again tomorrow.",
       spam_risk_user_banned_from_posting: "TikTok has blocked this account from posting for now.",
-      unaudited_client_can_only_post_to_private_accounts:
-        "Until TikTok approves Stack, posts can only go to a private TikTok account. Set the account to private in TikTok, then try again.",
-      url_ownership_unverified:
-        "TikTok couldn't verify the media link. (Stack's website needs to be verified in TikTok's developer settings.)",
+      unaudited_client_can_only_post_to_private_accounts: `Until TikTok approves ${APP_NAME}, posts can only go to a private TikTok account. Set the account to private in TikTok, then try again.`,
+      url_ownership_unverified: `TikTok couldn't verify the media link. (${APP_NAME}'s website needs to be verified in TikTok's developer settings.)`,
       privacy_level_option_mismatch:
         "That 'who can see this' option isn't available for this TikTok account. Pick another one.",
     };
@@ -133,7 +131,7 @@ export type TikTokSettings = {
   auto_add_music?: boolean;
 };
 
-/** Starts a Direct Post. TikTok downloads the media from Stack's (verified) website, then publishes in the background. */
+/** Starts a Direct Post. TikTok downloads the media from the app's (verified) website, then publishes in the background. */
 export async function startTikTokPost(opts: {
   accessToken: string;
   caption: string;
@@ -165,7 +163,7 @@ export async function startTikTokPost(opts: {
                 video_cover_timestamp_ms: 1000,
               },
             }),
-        // Stack's videos are at most 50 MB, so one chunk (TikTok allows up to 64 MB per chunk).
+        // the app's videos are at most 50 MB, so one chunk (TikTok allows up to 64 MB per chunk).
         source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
       },
     );

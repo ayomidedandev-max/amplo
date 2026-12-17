@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { OnboardSlide } from "./onboard-slide";
 
 export const ONBOARD_STEPS = [
   "Create account",
@@ -82,7 +83,9 @@ export function OnboardShell({ step, back, children }: { step: number; back?: st
               Step {step} of {total} · {Math.round(to)}% done
             </span>
           </div>
-          <div className="onboard-card card stack">{children}</div>
+          <OnboardSlide key={step} step={step}>
+            {children}
+          </OnboardSlide>
         </div>
       </main>
     </div>
