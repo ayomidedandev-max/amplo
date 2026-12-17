@@ -40,6 +40,30 @@ export function PlatformBadge({ platform, size = 20 }: { platform: string; size?
         <circle cx="16.3" cy="7.7" r="1.1" fill="#fff" />
       </svg>
     );
+  if (platform === "facebook")
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="Facebook" role="img">
+        <rect width="24" height="24" rx="6" fill="#1877F2" />
+        <path
+          d="M13.4 20v-6.2h2.1l.3-2.4h-2.4V9.9c0-.7.2-1.2 1.2-1.2h1.3V6.6c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.2-3.2 3.3v1.7H8.7v2.4h2.1V20z"
+          fill="#fff"
+        />
+      </svg>
+    );
+  if (platform === "x")
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="X" role="img">
+        <rect width="24" height="24" rx="6" fill="#000" />
+        <path d="M6.2 6h3.6l2.9 4 3.4-4h1.6l-4.3 5 4.7 6.9h-3.6l-3.1-4.4L7.6 18H6l4.6-5.3z" fill="#fff" />
+      </svg>
+    );
+  if (platform === "youtube")
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="YouTube" role="img">
+        <rect width="24" height="24" rx="6" fill="#FF0000" />
+        <path d="M10 8.5v7l6-3.5z" fill="#fff" />
+      </svg>
+    );
   return null;
 }
 

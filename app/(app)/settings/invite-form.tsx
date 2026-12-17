@@ -42,7 +42,7 @@ export function InviteForm({ workspace }: { workspace: string }) {
   const [state, action, pending] = useActionState<InviteState, FormData>(createInvite, { status: "idle" });
   return (
     <div className="stack-sm">
-      <form action={action} className="invite-form">
+      <form action={action} className="invite-form" data-no-cover>
         <label className="field">
           Email
           <input name="email" type="email" required placeholder="teammate@example.com" />

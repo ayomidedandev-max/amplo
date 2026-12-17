@@ -2396,3 +2396,104 @@ details.fold[open] > summary {
 .onboard-main {
   overflow-x: clip;
 }
+
+/* Onboarding: connect accounts */
+.connect-list {
+  display: grid;
+  gap: 14px;
+}
+.connect-option {
+  display: grid;
+  gap: 6px;
+}
+.connect-option .hint {
+  text-align: center;
+}
+.connect-option .button .platform-badge {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.button:not(.secondary) .platform-badge {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+  border-radius: 6px;
+}
+.soon-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.soon-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 52px;
+}
+.soon-list li + li {
+  border-top: 1px solid var(--border);
+}
+.soon-list .platform-badge {
+  flex: none;
+  opacity: 0.55;
+  filter: grayscale(0.3);
+}
+.soon-list .soon-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+.soon-list .pill {
+  flex: none;
+}
+
+/* Onboarding: "loading" cover shown after Continue / Skip, until the next page slides in */
+.onboard-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(2px);
+  animation: fade-in 0.15s ease-out both;
+}
+.onboard-loading .spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboard-loading .spinner {
+    animation-duration: 1.6s;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

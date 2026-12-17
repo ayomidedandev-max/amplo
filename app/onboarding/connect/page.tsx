@@ -1,7 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { ArrowRight, Link2 } from "lucide-react";
-import { AccountsRow } from "@/components/account-avatar";
+import { ArrowRight } from "lucide-react";
+import { AccountsRow, PlatformBadge } from "@/components/account-avatar";
 import { createClient } from "@/lib/supabase/server";
 import { OnboardShell } from "@/components/onboard-shell";
 import { requireWorkspace } from "@/lib/workspace";
@@ -55,36 +55,46 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
           </li>
         </ul>
       </div>
-      <a className="button block" href="/api/auth/meta/login">
-        <Link2 aria-hidden="true" />
-        Connect Instagram
-      </a>
-      <div className="stack-sm">
-        <a className="button secondary block" href="/api/auth/linkedin/login">
-          <Link2 aria-hidden="true" />
-          Connect LinkedIn
-        </a>
-        <span className="hint" style={{ textAlign: "center" }}>
-          Posts go to the LinkedIn profile you sign in with. Company Pages are coming later.
-        </span>
-        <a className="button secondary block" href="/api/auth/tiktok/login">
-          <Link2 aria-hidden="true" />
-          Connect TikTok
-        </a>
-        <span className="hint" style={{ textAlign: "center" }}>
-          While TikTok is reviewing {APP_NAME}, only test accounts can connect and posts stay private.
-        </span>
+      <div className="connect-list">
+        <div className="connect-option">
+          <a className="button block" href="/api/auth/meta/login">
+            <PlatformBadge platform="instagram" size={22} />
+            Connect Instagram
+          </a>
+        </div>
+        <div className="connect-option">
+          <a className="button secondary block" href="/api/auth/linkedin/login">
+            <PlatformBadge platform="linkedin" size={22} />
+            Connect LinkedIn
+          </a>
+          <span className="hint">Posts go to the LinkedIn profile you sign in with.</span>
+        </div>
+        <div className="connect-option">
+          <a className="button secondary block" href="/api/auth/tiktok/login">
+            <PlatformBadge platform="tiktok" size={22} />
+            Connect TikTok
+          </a>
+          <span className="hint">
+            While TikTok is reviewing {APP_NAME}, only test accounts can connect and posts stay private.
+          </span>
+        </div>
       </div>
       <div className="stack-sm">
-        <span className="small muted">Also coming</span>
-        <div className="two-col">
-          <div className="row card" style={{ padding: "12px 14px" }}>
-            Facebook Page <span className="pill">Soon</span>
-          </div>
-          <div className="row card" style={{ padding: "12px 14px" }}>
-            LinkedIn company Page <span className="pill">Soon</span>
-          </div>
-        </div>
+        <span className="small muted">Coming soon</span>
+        <ul className="soon-list">
+          {[
+            { platform: "facebook", name: "Facebook Page" },
+            { platform: "linkedin", name: "LinkedIn company Page" },
+            { platform: "x", name: "X (Twitter)" },
+            { platform: "youtube", name: "YouTube Shorts" },
+          ].map((p) => (
+            <li key={p.name}>
+              <PlatformBadge platform={p.platform} size={24} />
+              <span className="soon-name">{p.name}</span>
+              <span className="pill">Soon</span>
+            </li>
+          ))}
+        </ul>
       </div>
       {accounts && accounts.length > 0 ? (
         <Link href={next} className="button block">
