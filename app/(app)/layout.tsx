@@ -1,4 +1,4 @@
-import { APP_NAME } from "@/lib/brand";
+import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
 import { displayName } from "@/lib/names";
@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <WorkspaceIcon logo={org.logo_url} name={org.name} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="brand-name" style={{ display: "block" }}>
-              {APP_NAME}
+              <Logo height={22} />
             </span>
             <span className="brand-sub" style={{ display: "block" }}>
               {org.name}
@@ -62,7 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <WorkspaceIcon logo={org.logo_url} name={org.name} />
             <span style={{ minWidth: 0 }}>
               <span className="brand-name" style={{ display: "block" }}>
-                {APP_NAME}
+                <Logo height={22} />
               </span>
               <span
                 className="brand-sub"

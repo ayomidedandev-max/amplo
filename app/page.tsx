@@ -1,3 +1,4 @@
+import { Logo } from "@/components/logo";
 import { APP_NAME } from "@/lib/brand";
 import { Mail } from "lucide-react";
 import Link from "next/link";
@@ -16,8 +17,8 @@ export default async function Landing() {
     <main className="auth">
       <div className="auth-card">
         <div className="stack-sm">
-          <span className="brand-name" style={{ fontSize: 34 }}>
-            {APP_NAME}
+          <span className="brand-name">
+            <Logo height={44} />
           </span>
           <h1>Write once. Post everywhere.</h1>
           <p className="muted">

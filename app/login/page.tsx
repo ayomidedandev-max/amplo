@@ -1,5 +1,5 @@
+import { Logo } from "@/components/logo";
 import { GoogleLogo } from "@/components/google-logo";
-import { APP_NAME } from "@/lib/brand";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in" };
@@ -13,8 +13,8 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
     <main className="auth">
       <div className="auth-card">
         <div className="stack-sm">
-          <span className="brand-name" style={{ fontSize: 22 }}>
-            {APP_NAME}
+          <span className="brand-name">
+            <Logo height={30} />
           </span>
           <h1>Sign in</h1>
           <p className="muted">

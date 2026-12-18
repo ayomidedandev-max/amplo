@@ -1,4 +1,4 @@
-import { APP_NAME } from "@/lib/brand";
+import { Logo } from "@/components/logo";
 import { ReviewForm } from "./review-form";
 
 export const metadata = { title: "Reviewer sign-in", robots: { index: false } };
@@ -9,7 +9,9 @@ export default function ReviewerLogin() {
     <main className="auth">
       <section className="card stack" style={{ maxWidth: 420, width: "100%" }}>
         <div className="stack-sm">
-          <span className="brand-name">{APP_NAME}</span>
+          <span className="brand-name">
+            <Logo height={30} />
+          </span>
           <h1>Reviewer sign-in</h1>
           <p className="muted">For app reviewers using the test account they were given.</p>
         </div>

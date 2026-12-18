@@ -1,4 +1,4 @@
-import { APP_NAME } from "@/lib/brand";
+import { Logo } from "./logo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { OnboardSlide } from "./onboard-slide";
@@ -20,8 +20,8 @@ export function OnboardShell({ step, back, children }: { step: number; back?: st
   return (
     <div className="onboard">
       <aside className="steps">
-        <div className="brand-name" style={{ fontSize: 22 }}>
-          {APP_NAME}
+        <div className="brand-name">
+          <Logo height={28} />
         </div>
         <div className="stack-sm" style={{ gap: 2 }}>
           <span className="small muted">Getting set up</span>
@@ -50,7 +50,9 @@ export function OnboardShell({ step, back, children }: { step: number; back?: st
               Back
             </Link>
           ) : (
-            <span className="brand-name">{APP_NAME}</span>
+            <span className="brand-name">
+              <Logo height={22} />
+            </span>
           )}
           <span className="small muted">
             Step {step} of {total}

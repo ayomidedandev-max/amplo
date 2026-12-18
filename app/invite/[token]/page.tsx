@@ -1,3 +1,4 @@
+import { Logo } from "@/components/logo";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -68,8 +69,8 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   const shell = (children: React.ReactNode) => (
     <main className="auth">
       <div className="auth-card">
-        <span className="brand-name" style={{ fontSize: 22 }}>
-          {APP_NAME}
+        <span className="brand-name">
+          <Logo height={30} />
         </span>
         {children}
       </div>
