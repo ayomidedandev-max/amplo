@@ -1,3 +1,4 @@
+import { AuthDecor } from "@/components/shapes";
 import { Logo } from "@/components/logo";
 import { GoogleLogo } from "@/components/google-logo";
 import { LoginForm } from "./login-form";
@@ -11,6 +12,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
   const email = typeof params.email === "string" ? params.email : undefined;
   return (
     <main className="auth">
+      <AuthDecor />
       <div className="auth-card">
         <div className="stack-sm">
           <span className="brand-name">

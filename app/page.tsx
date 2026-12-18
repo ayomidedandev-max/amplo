@@ -1,3 +1,4 @@
+import { AuthDecor } from "@/components/shapes";
 import { Logo } from "@/components/logo";
 import { APP_NAME } from "@/lib/brand";
 import { Mail } from "lucide-react";
@@ -15,6 +16,7 @@ export default async function Landing() {
 
   return (
     <main className="auth">
+      <AuthDecor />
       <div className="auth-card">
         <div className="stack-sm">
           <span className="brand-name">

@@ -1,3 +1,4 @@
+import { AuthDecor } from "@/components/shapes";
 import { Logo } from "@/components/logo";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
@@ -68,6 +69,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
 
   const shell = (children: React.ReactNode) => (
     <main className="auth">
+      <AuthDecor />
       <div className="auth-card">
         <span className="brand-name">
           <Logo height={30} />

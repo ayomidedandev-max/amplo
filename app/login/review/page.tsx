@@ -1,3 +1,4 @@
+import { AuthDecor } from "@/components/shapes";
 import { Logo } from "@/components/logo";
 import { ReviewForm } from "./review-form";
 
@@ -7,6 +8,7 @@ export const metadata = { title: "Reviewer sign-in", robots: { index: false } };
 export default function ReviewerLogin() {
   return (
     <main className="auth">
+      <AuthDecor />
       <section className="card stack" style={{ maxWidth: 420, width: "100%" }}>
         <div className="stack-sm">
           <span className="brand-name">

@@ -2,6 +2,7 @@ import { Logo } from "./logo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { OnboardSlide } from "./onboard-slide";
+import { OnboardDecor } from "./shapes";
 
 export const ONBOARD_STEPS = [
   "Create account",
@@ -19,6 +20,7 @@ export function OnboardShell({ step, back, children }: { step: number; back?: st
   const to = (step / total) * 100;
   return (
     <div className="onboard">
+      <OnboardDecor />
       <aside className="steps">
         <div className="brand-name">
           <Logo height={28} />
