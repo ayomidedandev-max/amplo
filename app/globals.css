@@ -87,9 +87,9 @@
     --coral: #ff7a7e;
     --coral-soft: #3d1a20;
     --coral-text: #ff9a9d;
-  --drift-a: rgb(108 59 255 / 0.34);
-  --drift-b: rgb(255 90 95 / 0.16);
-  --drift-c: rgb(166 139 255 / 0.18);
+    --drift-a: rgb(108 59 255 / 0.34);
+    --drift-b: rgb(255 90 95 / 0.16);
+    --drift-c: rgb(166 139 255 / 0.18);
     --sun: #ffc93c;
     --sun-soft: #3a2e10;
     --ok: #4ade80;
@@ -1026,8 +1026,17 @@ a:focus-visible {
     align-items: center;
     justify-content: center;
     text-decoration: none;
-    margin-top: -22px;
-    box-shadow: 0 0 0 4px var(--bg);
+    /* floats above the bar, centred on the tab row */
+    flex: none;
+    margin: 0;
+    transform: translateY(-16px);
+    box-shadow:
+      0 0 0 5px var(--card),
+      0 8px 18px rgb(108 59 255 / 0.32);
+    transition: transform 0.12s ease;
+  }
+  .tab-plus:active {
+    transform: translateY(-16px) scale(0.95);
   }
   .tab-plus svg {
     width: 28px;
@@ -1935,7 +1944,9 @@ details.fold[open] > summary {
   display: flex;
   gap: 18px;
   overflow-x: auto;
-  padding: 2px 2px 6px;
+  /* room for the rings and the hover lift, so nothing gets trimmed */
+  padding: 10px 8px 6px;
+  margin: -4px -8px 0;
   scrollbar-width: none;
 }
 .accounts-row::-webkit-scrollbar {
@@ -1960,8 +1971,8 @@ details.fold[open] > summary {
   flex: none;
   /* A white ring and a hairline so the circle stands out on the light page glow */
   box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 3.5px var(--border-strong);
+    0 0 0 2.5px var(--card),
+    0 0 0 5px var(--accent);
 }
 .acct-add {
   box-shadow: none;
