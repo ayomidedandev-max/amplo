@@ -3,10 +3,10 @@ import { EmptyState } from "@/components/shapes";
 import { orgKindLabel } from "@/lib/org-kinds";
 import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
 import Link from "next/link";
-import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
+import { WorkspaceIcon } from "@/components/workspace-icon";
 import { chosenName, userPhoto } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
-import { Plus, Unplug, UserMinus } from "lucide-react";
+import { Pencil, Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
 import { cookies } from "next/headers";
 import { ThemePicker } from "@/components/theme-picker";
@@ -281,25 +281,25 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         )}
       </section>
 
-      <section className="card stack-sm">
+      <section className="card stack">
         <h2>Workspace</h2>
-        {isAdmin && <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "A"} />}
-        <p>
-          <b>{org.name}</b>
-        </p>
-        {org.parent_organization && <p className="muted">{org.parent_organization}</p>}
-        <p className="muted small">
-          {orgKindLabel(org.kind, org.kind_other)} · Time zone {org.timezone}
-        </p>
-        {org.description && <p className="muted small">{org.description}</p>}
+        <div className="profile-row">
+          <WorkspaceIcon logo={org.logo_url} name={org.name} size={64} />
+          <span className="profile-text">
+            <b>{org.name}</b>
+            {org.parent_organization && <span className="small muted">{org.parent_organization}</span>}
+            <span className="small muted">
+              {orgKindLabel(org.kind, org.kind_other)} · Time zone {org.timezone}
+            </span>
+            {org.description && <span className="small muted">{org.description}</span>}
+          </span>
+        </div>
         {isAdmin && (
-          <Link
-            href="/account/workspace?from=settings"
-            className="button secondary small"
-            style={{ justifySelf: "start" }}
-          >
-            Edit workspace
-          </Link>
+          <div className="card-actions">
+            <Link href="/account/workspace?from=settings" className="button secondary">
+              Edit workspace <Pencil aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </section>
 
