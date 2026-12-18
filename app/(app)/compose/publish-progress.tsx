@@ -1,5 +1,6 @@
 "use client";
 
+import { Shape } from "@/components/shapes";
 import confetti from "canvas-confetti";
 import { Check, ExternalLink, Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -110,7 +111,14 @@ export function PublishProgress({
 
   return (
     <div className="page">
-      <section className="card stack publish-card" aria-live="polite">
+      <section className={`card stack publish-card${allOk ? " celebrate" : ""}`} aria-live="polite">
+        {allOk && (
+          <>
+            <Shape name="wave-rings" className="deco-violet publish-waves" />
+            <Shape name="blob-2" className="deco-sun publish-blob" />
+            <Shape name="sparkle" className="deco-coral deco-twinkle publish-sparkle" />
+          </>
+        )}
         <div className="stack-sm" style={{ textAlign: "center" }}>
           {allOk && (
             <span className="publish-badge" aria-hidden="true">

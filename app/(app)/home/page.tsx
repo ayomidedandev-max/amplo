@@ -1,4 +1,5 @@
-import { Shape } from "@/components/shapes";
+import { countdownLabel } from "@/lib/countdown";
+import { Shape, EmptyState } from "@/components/shapes";
 import { accountLabel } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
@@ -309,9 +310,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               )}
             </div>
             {!upcoming || upcoming.length === 0 ? (
-              <p className="empty">
+              <EmptyState>
                 Nothing scheduled yet. Plan your next post and {APP_NAME} will publish it for you.
-              </p>
+              </EmptyState>
             ) : (
               <ul className="list">
                 {(upcoming as unknown as Post[]).map((p) => {
@@ -354,10 +355,10 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               <h2>Recent posts</h2>
             </div>
             {!recent || recent.length === 0 ? (
-              <p className="empty">
+              <EmptyState tone="coral">
                 Nothing posted yet. Your first post is a tap away!{" "}
                 {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect an account to get going."}
-              </p>
+              </EmptyState>
             ) : (
               <ul className="list">
                 {(recent as unknown as Post[]).map((p) => {
@@ -488,6 +489,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                   <EventThumb startsAt={nextEvent.starts_at} timeZone={org.timezone} flyerUrl={nextEvent.flyer_url} />
                   <span className="item-body">
                     <b>{nextEvent.name}</b>
+                    {countdownLabel(nextEvent.starts_at) && (
+                      <span className="pill countdown">{countdownLabel(nextEvent.starts_at)}</span>
+                    )}
                     <span className="small muted">{formatInZone(nextEvent.starts_at, org.timezone)}</span>
                     {nextDrafts > 0 && (
                       <span className="small" style={{ color: "var(--warn)" }}>

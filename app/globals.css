@@ -16,6 +16,10 @@
   --accent-soft: #efe9ff;
   --coral: #ff5a5f;
   --coral-soft: #ffe5e6;
+  --coral-text: #b3262b;
+  --drift-a: rgb(255 201 60 / 0.42);
+  --drift-b: rgb(255 90 95 / 0.24);
+  --drift-c: rgb(108 59 255 / 0.14);
   --sun: #ffc93c;
   --sun-soft: #fff1c9;
   --ok: #13804f;
@@ -49,6 +53,10 @@
   --accent-soft: #2b2252;
   --coral: #ff7a7e;
   --coral-soft: #3d1a20;
+  --coral-text: #ff9a9d;
+  --drift-a: rgb(108 59 255 / 0.34);
+  --drift-b: rgb(255 90 95 / 0.16);
+  --drift-c: rgb(166 139 255 / 0.18);
   --sun: #ffc93c;
   --sun-soft: #3a2e10;
   --ok: #4ade80;
@@ -78,6 +86,10 @@
     --accent-soft: #2b2252;
     --coral: #ff7a7e;
     --coral-soft: #3d1a20;
+    --coral-text: #ff9a9d;
+  --drift-a: rgb(108 59 255 / 0.34);
+  --drift-b: rgb(255 90 95 / 0.16);
+  --drift-c: rgb(166 139 255 / 0.18);
     --sun: #ffc93c;
     --sun-soft: #3a2e10;
     --ok: #4ade80;
@@ -1701,10 +1713,10 @@ details.fold[open] > summary {
   height: 64px;
   border-radius: 10px;
   object-fit: cover;
-  background: var(--accent-soft);
+  background: var(--coral-soft);
   display: grid;
   place-items: center;
-  color: var(--accent);
+  color: var(--coral-text);
   font-weight: 700;
   text-align: center;
   line-height: 1.1;
@@ -1946,6 +1958,13 @@ details.fold[open] > summary {
   border-radius: 999px;
   background: var(--accent-soft);
   flex: none;
+  /* A white ring and a hairline so the circle stands out on the light page glow */
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--border-strong);
+}
+.acct-add {
+  box-shadow: none;
 }
 .acct-avatar > img {
   width: 100%;
@@ -1963,7 +1982,7 @@ details.fold[open] > summary {
   right: -3px;
   bottom: -3px;
   border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--card);
 }
 .acct-add {
   background: transparent;
@@ -2659,10 +2678,11 @@ button.skip:hover {
 
 /* Onboarding: waves at the foot of the step list, a sun blob in the top-right corner */
 .onboard-waves {
-  /* the arcs fan out from the step list's bottom-right corner */
-  width: 300px;
-  left: 67px;
-  bottom: -30px;
+  /* the arcs fan out from the step list's bottom-right corner, quietly */
+  width: 200px;
+  left: 150px;
+  bottom: -20px;
+  opacity: 0.28;
   z-index: 2; /* above the step list's background, below nothing clickable (decor ignores taps) */
 }
 .onboard-blob {
@@ -2681,9 +2701,9 @@ button.skip:hover {
   }
   .onboard-waves {
     left: auto;
-    right: -70px;
-    bottom: -70px;
-    width: 210px;
+    right: -50px;
+    bottom: -50px;
+    width: 150px;
   }
   .onboard-blob {
     display: none;
@@ -2761,4 +2781,282 @@ button.skip:hover {
     right: -40px;
     bottom: -48px;
   }
+}
+
+/* ---- Motion: small, slow, friendly. Everything stops for "reduce motion". ---- */
+
+/* Landing / sign-in: the background glow drifts slowly around the page */
+.auth::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 28% 30%, var(--drift-a), transparent 30%),
+    radial-gradient(circle at 72% 66%, var(--drift-b), transparent 32%),
+    radial-gradient(circle at 60% 18%, var(--drift-c), transparent 28%);
+  animation: glow-drift 18s ease-in-out infinite alternate;
+}
+@keyframes glow-drift {
+  0% {
+    transform: translate(-10%, -6%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(9%, 5%) rotate(14deg) scale(1.12);
+  }
+  100% {
+    transform: translate(-4%, 10%) rotate(-10deg) scale(1.04);
+  }
+}
+
+/* Shapes breathe and float */
+.auth-waves,
+.greeting-waves {
+  transform-origin: 100% 100%;
+  animation: waves-pulse 5s ease-in-out infinite;
+}
+@keyframes waves-pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+.auth-blob,
+.onboard-blob {
+  animation: blob-float 12s ease-in-out infinite alternate;
+}
+@keyframes blob-float {
+  to {
+    transform: translate(14px, 18px) rotate(10deg);
+  }
+}
+.auth-sparkle,
+.onboard-sparkle,
+.greeting-sparkle,
+.deco-twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    transform: scale(0.7) rotate(25deg);
+    opacity: 0.75;
+  }
+}
+
+/* Cards rise in gently when a page opens */
+.page > * {
+  animation: rise-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.page > *:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.page > *:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.page > *:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.page > *:nth-child(n + 5) {
+  animation-delay: 0.16s;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Buttons and account circles respond to touch */
+.button,
+button {
+  transition:
+    transform 0.12s ease,
+    filter 0.12s ease,
+    background-color 0.15s ease;
+}
+.button:active,
+button:active {
+  transform: scale(0.97);
+}
+.acct .acct-avatar {
+  transition: transform 0.18s ease;
+}
+.acct:hover .acct-avatar {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth::before,
+  .auth-waves,
+  .greeting-waves,
+  .auth-blob,
+  .onboard-blob,
+  .auth-sparkle,
+  .onboard-sparkle,
+  .greeting-sparkle,
+  .deco-twinkle,
+  .page > * {
+    animation: none;
+  }
+  .button:active,
+  button:active,
+  .acct:hover .acct-avatar {
+    transform: none;
+  }
+}
+
+/* Empty states: a little cluster of brand shapes above the message */
+.empty-art {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 18px 20px;
+  border-style: solid;
+  border-color: var(--border);
+  background: var(--bg);
+}
+.empty-cluster {
+  position: relative;
+  width: 84px;
+  height: 64px;
+}
+.empty-cluster .deco {
+  position: absolute;
+}
+.empty-blob {
+  width: 58px;
+  left: 4px;
+  top: 4px;
+  opacity: 0.85;
+}
+.empty-waves {
+  width: 52px;
+  right: 2px;
+  bottom: 0;
+}
+.empty-sparkle {
+  width: 20px;
+  right: 6px;
+  top: 0;
+}
+
+/* "All posted!" — shapes join the confetti */
+.publish-card {
+  position: relative;
+  overflow: hidden;
+}
+.publish-card > :not(.deco) {
+  position: relative;
+  z-index: 1;
+}
+.publish-waves {
+  width: 170px;
+  right: -64px;
+  top: -64px;
+  opacity: 0.35;
+  animation: rise-in 0.5s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.publish-blob {
+  width: 150px;
+  left: -60px;
+  top: -50px;
+  animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.publish-sparkle {
+  width: 30px;
+  left: 18%;
+  top: 74px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .publish-waves,
+  .publish-blob {
+    animation: none;
+  }
+}
+
+/* Profile photos */
+.user-avatar {
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-picker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.photo-drop {
+  position: relative;
+  flex: none;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--border-strong);
+  transition: transform 0.15s ease;
+}
+.photo-drop:hover {
+  transform: scale(1.03);
+}
+.photo-drop:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.photo-drop > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.photo-initial {
+  color: var(--accent);
+  font-weight: 700;
+  font-family: var(--font-display);
+}
+.photo-cam {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.photo-cam svg {
+  width: 14px;
+  height: 14px;
+}
+.photo-drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-drop:hover {
+    transform: none;
+  }
+}
+
+/* Events are Coral: countdown tags ("In 6 days") */
+.pill.countdown {
+  background: var(--coral-soft);
+  color: var(--coral-text);
+  justify-self: start;
+  align-self: flex-start;
+  border-color: transparent;
+  font-weight: 600;
 }

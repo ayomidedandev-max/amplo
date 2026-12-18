@@ -111,3 +111,25 @@ export function OnboardDecor() {
     </>
   );
 }
+
+/** Empty states: a small cluster of brand shapes above the message ("Nothing scheduled yet…"). */
+export function EmptyState({
+  children,
+  tone = "violet",
+}: {
+  children: React.ReactNode;
+  tone?: "violet" | "coral" | "sun";
+}) {
+  const blob = tone === "coral" ? "deco-sun" : tone === "sun" ? "deco-coral" : "deco-coral";
+  const waves = tone === "coral" ? "deco-coral" : tone === "sun" ? "deco-sun" : "deco-violet";
+  return (
+    <div className="empty empty-art">
+      <span className="empty-cluster" aria-hidden="true">
+        <Shape name="blob-1" className={`${blob} empty-blob`} />
+        <Shape name="waves" className={`${waves} empty-waves`} />
+        <Shape name="sparkle" className="deco-sun deco-twinkle empty-sparkle" />
+      </span>
+      <div>{children}</div>
+    </div>
+  );
+}

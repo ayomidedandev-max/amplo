@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/shapes";
 import {
   AlertTriangle,
   Bell,
@@ -65,10 +66,10 @@ export default async function Notifications() {
       <section className="card stack-sm">
         <h2>Recent</h2>
         {items.length === 0 ? (
-          <p className="small muted">
+          <EmptyState tone="sun">
             Nothing yet. You&apos;ll see a note here when a scheduled post goes out, if one fails, or when someone joins
             the team.
-          </p>
+          </EmptyState>
         ) : (
           <ul className="list notif-list">
             {items.map((n) => {

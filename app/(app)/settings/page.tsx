@@ -1,8 +1,10 @@
+import { UserAvatar } from "@/components/user-avatar";
+import { EmptyState } from "@/components/shapes";
 import { orgKindLabel } from "@/lib/org-kinds";
 import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
 import Link from "next/link";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
-import { chosenName } from "@/lib/names";
+import { chosenName, userPhoto } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
 import { Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
@@ -55,6 +57,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         role: m.role as string,
         email: data.user?.email ?? "Unknown",
         name: chosenName(data.user),
+        photo: userPhoto(data.user),
       };
     }),
   );
@@ -107,7 +110,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
             ))}
           </div>
         ) : (
-          <p className="empty">No accounts connected yet.</p>
+          <EmptyState>No accounts connected yet.</EmptyState>
         )}
         <p className="small muted">
           {isAdmin
@@ -124,9 +127,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         <ul className="list">
           {members.map((m) => (
             <li key={m.id} style={{ alignItems: "center", flexWrap: "wrap" }}>
-              <span className="avatar" aria-hidden="true">
-                {(m.name ?? m.email).charAt(0).toUpperCase()}
-              </span>
+              <UserAvatar name={m.name ?? m.email} photo={m.photo} size={36} />
               <div className="item-body">
                 <b style={{ overflowWrap: "anywhere" }}>
                   {m.name ?? m.email}

@@ -24,3 +24,19 @@ export function jobTitle(user: MaybeUser): string | null {
   const t = ((user?.user_metadata ?? {}) as { job_title?: string }).job_title;
   return t?.trim() || null;
 }
+
+/**
+ * Their profile photo: one they uploaded, else their Google photo.
+ * If they removed their photo on purpose, we don't fall back to Google's.
+ */
+export function userPhoto(user: MaybeUser): string | null {
+  const m = (user?.user_metadata ?? {}) as {
+    photo_url?: string | null;
+    photo_removed?: boolean;
+    avatar_url?: string;
+    picture?: string;
+  };
+  if (m.photo_url) return m.photo_url;
+  if (m.photo_removed) return null;
+  return m.avatar_url || m.picture || null;
+}

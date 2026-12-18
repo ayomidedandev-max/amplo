@@ -1,7 +1,8 @@
+import { PhotoPicker } from "@/components/photo-picker";
 import { orgKindLabel } from "@/lib/org-kinds";
 import { ArrowRightLeft, Check, LogOut, Pencil, Plus, Settings } from "lucide-react";
 import Link from "next/link";
-import { chosenName, jobTitle } from "@/lib/names";
+import { chosenName, jobTitle, userPhoto } from "@/lib/names";
 import { NameForm } from "./name-form";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
@@ -13,14 +14,7 @@ export default async function Account() {
   const { user, org } = await requireWorkspace();
   const workspaces = await listWorkspaces(user.id);
   const others = workspaces.filter((w) => w.id !== org.id);
-  const meta = (user.user_metadata ?? {}) as {
-    full_name?: string;
-    name?: string;
-    avatar_url?: string;
-    picture?: string;
-  };
   const name = chosenName(user);
-  const picture = meta.avatar_url || meta.picture || null;
   const viaGoogle = (user.app_metadata?.providers as string[] | undefined)?.includes("google");
 
   return (
@@ -31,15 +25,8 @@ export default async function Account() {
 
       <section className="card stack-sm">
         <h2>Your account</h2>
+        <PhotoPicker initialUrl={userPhoto(user)} name={name || user.email || "?"} />
         <div className="ws-current">
-          <span className="me-big" aria-hidden="true">
-            {picture ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={picture} alt="" referrerPolicy="no-referrer" />
-            ) : (
-              (name || user.email || "?").charAt(0).toUpperCase()
-            )}
-          </span>
           <span className="item-body" style={{ minWidth: 0 }}>
             {name && <b>{name}</b>}
             {jobTitle(user) && <span className="small muted">{jobTitle(user)}</span>}

@@ -1,7 +1,8 @@
+import { PhotoPicker } from "@/components/photo-picker";
 import { redirect } from "next/navigation";
 import { OnboardShell } from "@/components/onboard-shell";
 import { getOrganization, requireUser } from "@/lib/workspace";
-import { chosenName, jobTitle } from "@/lib/names";
+import { chosenName, jobTitle, userPhoto } from "@/lib/names";
 import { AboutForm } from "./about-form";
 
 export const metadata = { title: "About you" };
@@ -19,6 +20,7 @@ export default async function Onboarding({ searchParams }: PageProps<"/onboardin
         <h1>First, a little about you</h1>
         <p className="muted">So your team knows who&apos;s posting. You can change this anytime.</p>
       </div>
+      <PhotoPicker initialUrl={userPhoto(user)} name={chosenName(user) || user.email || "?"} />
       <AboutForm name={chosenName(user)} role={jobTitle(user)} />
     </OnboardShell>
   );

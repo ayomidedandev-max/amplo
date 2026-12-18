@@ -1,3 +1,5 @@
+import { countdownLabel } from "@/lib/countdown";
+import { EmptyState } from "@/components/shapes";
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { nowMs } from "@/lib/local-time";
@@ -42,6 +44,7 @@ export default async function Events({ searchParams }: PageProps<"/events">) {
           <EventThumb startsAt={e.starts_at} timeZone={org.timezone} flyerUrl={e.flyer_url} />
           <span className="item-body">
             <b>{e.name}</b>
+            {countdownLabel(e.starts_at) && <span className="pill countdown">{countdownLabel(e.starts_at)}</span>}
             <span className="small muted">
               {formatInZone(e.starts_at, org.timezone)}
               {e.venue ? ` · ${e.venue}` : ""}
@@ -80,7 +83,7 @@ export default async function Events({ searchParams }: PageProps<"/events">) {
         {upcoming.length ? (
           <ul className="list">{upcoming.map(card)}</ul>
         ) : (
-          <p className="muted small">No upcoming events. Add one and we&apos;ll draft its posts for you.</p>
+          <EmptyState tone="coral">No upcoming events. Add one and we&apos;ll draft its posts for you.</EmptyState>
         )}
       </section>
       {past.length > 0 && (
