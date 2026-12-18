@@ -1,5 +1,6 @@
 "use client";
 
+import { accountHandle, accountKind } from "@/lib/platforms";
 import { ArrowRight, ImagePlus, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import { putWithProgress } from "@/lib/client/upload";
@@ -10,7 +11,13 @@ import { EventFields } from "../event-fields";
 type Flyer =
   { url: string; state: "uploading"; progress: number } | { url: string; state: "done"; path: string } | null;
 
-export function NewEventForm({ accounts, minDate }: { accounts: { id: string; username: string }[]; minDate: string }) {
+export function NewEventForm({
+  accounts,
+  minDate,
+}: {
+  accounts: { id: string; username: string; platform: string }[];
+  minDate: string;
+}) {
   const [state, action, pending] = useActionState<EventFormState, FormData>(createEvent, { status: "idle" });
   const [flyer, setFlyer] = useState<Flyer>(null);
   const [flyerError, setFlyerError] = useState<string | null>(null);
@@ -80,7 +87,10 @@ export function NewEventForm({ accounts, minDate }: { accounts: { id: string; us
         <legend>Post to</legend>
         {accounts.map((a) => (
           <label key={a.id} className="choice">
-            <input type="checkbox" name="account_ids" value={a.id} defaultChecked />@{a.username}
+            <input type="checkbox" name="account_ids" value={a.id} defaultChecked />
+            <span>
+              {accountHandle(a.platform, a.username)} <span className="muted small">{accountKind(a.platform)}</span>
+            </span>
           </label>
         ))}
       </fieldset>

@@ -12,7 +12,7 @@ export default async function NewEvent() {
   const supabase = await createClient();
   const { data: accounts } = await supabase
     .from("social_account_summaries")
-    .select("id, username")
+    .select("id, username, platform")
     .eq("organization_id", org.id)
     .neq("platform", "tiktok") // TikTok needs per-post choices; add TikTok posts from New post for now
     .in("status", ["connected", "expiring"])
@@ -27,7 +27,7 @@ export default async function NewEvent() {
       </header>
       {accounts && accounts.length > 0 ? (
         <NewEventForm
-          accounts={accounts as { id: string; username: string }[]}
+          accounts={accounts as { id: string; username: string; platform: string }[]}
           minDate={localParts(new Date(), org.timezone).date}
         />
       ) : (

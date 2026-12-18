@@ -250,7 +250,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       )}
       {!chosenName(user) && (
         <p className="notice info">
-          Add your name so your team knows it&apos;s you. <Link href="/account">Add your name</Link>
+          Add your name so your team knows it&apos;s you. <Link href="/account/edit">Add your name</Link>
         </p>
       )}
       {!params.welcome && org.role === "admin" && !org.onboarded_at && (
@@ -333,14 +333,14 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                         </div>
                         <div className="item-actions">
                           <Link href={`/compose?edit=${p.id}`} className="button secondary small">
-                            <Pencil aria-hidden="true" />
                             Edit
+                            <Pencil aria-hidden="true" />
                           </Link>
                           <form action={cancelScheduledPost}>
                             <input type="hidden" name="post_id" value={p.id} />
                             <button type="submit" className="ghost small" aria-label="Cancel this scheduled post">
-                              <X aria-hidden="true" />
                               Cancel
+                              <X aria-hidden="true" />
                             </button>
                           </form>
                         </div>

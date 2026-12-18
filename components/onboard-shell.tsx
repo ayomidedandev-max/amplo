@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { Logo } from "./logo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -48,8 +49,8 @@ export function OnboardShell({ step, back, children }: { step: number; back?: st
       <header className="onboard-mobile-head">
         <div className="row" style={{ minHeight: 36 }}>
           {back ? (
-            <Link href={back} className="muted">
-              Back
+            <Link href={back} className="back-link">
+              <ArrowLeft aria-hidden="true" /> Back
             </Link>
           ) : (
             <span className="brand-name">
@@ -77,8 +78,8 @@ export function OnboardShell({ step, back, children }: { step: number; back?: st
           </div>
           <div className="row desktop-only" style={{ marginBottom: 10 }}>
             {back ? (
-              <Link href={back} className="small muted">
-                ← Back
+              <Link href={back} className="back-link">
+                <ArrowLeft aria-hidden="true" /> Back
               </Link>
             ) : (
               <span />

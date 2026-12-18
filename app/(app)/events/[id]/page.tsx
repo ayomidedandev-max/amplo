@@ -182,14 +182,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
                         <form action={removeStep}>
                           <input type="hidden" name="event_id" value={event.id} />
                           <input type="hidden" name="post_id" value={p.id} />
-                          <button type="submit" className="ghost small">
-                            Remove <Trash2 aria-hidden="true" />
+                          <button type="submit" className="ghost small icon-on-phone" aria-label="Remove this post">
+                            <span className="btn-label">Remove</span> <Trash2 aria-hidden="true" />
                           </button>
                         </form>
                       )}
                       {link && (
                         <a href={link} target="_blank" rel="noreferrer" className="button ghost small">
-                          View on Instagram <ExternalLink aria-hidden="true" />
+                          View post <ExternalLink aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -233,7 +233,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           Delete event <Trash2 aria-hidden="true" />
         </button>
         <p className="small muted" style={{ marginTop: 6 }}>
-          Removes its drafts and scheduled posts. Anything already posted stays on Instagram.
+          Removes its drafts and scheduled posts. Anything already posted stays up on your accounts.
         </p>
       </form>
     </div>

@@ -155,13 +155,13 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                   </span>
                 )}
                 {!m.name && m.id === user.id && (
-                  <Link href="/account" className="small">
+                  <Link href="/account/edit" className="small">
                     Add your name
                   </Link>
                 )}
               </div>
               {isAdmin ? (
-                <div className="row-start">
+                <div className="row-start team-controls">
                   <form action={changeRole} className="row-start" style={{ gap: 6 }}>
                     <input type="hidden" name="user_id" value={m.id} />
                     <select
@@ -180,8 +180,12 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                   {m.id !== user.id && (
                     <form action={removeMember}>
                       <input type="hidden" name="user_id" value={m.id} />
-                      <button type="submit" className="danger small" aria-label={`Remove ${m.name ?? m.email}`}>
-                        Remove
+                      <button
+                        type="submit"
+                        className="danger small icon-on-phone"
+                        aria-label={`Remove ${m.name ?? m.email}`}
+                      >
+                        <span className="btn-label">Remove</span>
                         <UserMinus aria-hidden="true" />
                       </button>
                     </form>

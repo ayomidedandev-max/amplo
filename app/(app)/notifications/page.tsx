@@ -20,13 +20,13 @@ import { PushToggle } from "./push-toggle";
 
 export const metadata = { title: "Notifications" };
 
-const ICONS: Record<string, { icon: LucideIcon; tone?: "good" | "bad" }> = {
+const ICONS: Record<string, { icon: LucideIcon; tone?: "good" | "bad" | "event" }> = {
   published: { icon: CheckCircle2, tone: "good" },
   failed: { icon: AlertTriangle, tone: "bad" },
   disconnected: { icon: Link2Off, tone: "bad" },
   invite_accepted: { icon: UserPlus },
   removed_on_platform: { icon: Trash2 },
-  campaign_reminder: { icon: PartyPopper },
+  campaign_reminder: { icon: PartyPopper, tone: "event" },
 };
 
 export default async function Notifications() {

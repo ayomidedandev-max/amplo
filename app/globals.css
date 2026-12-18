@@ -1872,8 +1872,8 @@ details.fold[open] > summary {
   border-radius: 999px;
   display: grid;
   place-items: center;
-  background: var(--field);
-  color: var(--muted);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .notif-icon svg {
   width: 18px;
@@ -3577,4 +3577,18 @@ button.ws-option:active {
 .publish-badge.scheduled-badge {
   background: var(--accent);
   color: var(--accent-text);
+}
+
+.notif-icon.event {
+  background: var(--coral-soft);
+  color: var(--coral-text);
+}
+
+/* Settings team: on phones the role controls sit under the name, lined up with it */
+@media (max-width: 520px) {
+  .team-controls {
+    flex: 1 1 100%;
+    padding-left: 48px;
+    gap: 6px;
+  }
 }
