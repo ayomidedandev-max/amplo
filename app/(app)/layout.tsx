@@ -1,3 +1,4 @@
+import { FoldAnimator } from "@/components/fold-animator";
 import { UserAvatar } from "@/components/user-avatar";
 import { Logo } from "@/components/logo";
 import Link from "next/link";
@@ -79,6 +80,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </div>
       <TabBar unread={unread ?? 0} />
+      <FoldAnimator />
     </div>
   );
 }
