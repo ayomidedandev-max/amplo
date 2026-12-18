@@ -1,3 +1,4 @@
+import { Shape } from "@/components/shapes";
 import { accountLabel } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
@@ -257,7 +258,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         </p>
       )}
 
-      <div className="page-head">
+      <div className="greeting-card">
+        <Shape name="waves" className="greeting-waves" />
+        <Shape name="sparkle" className="greeting-sparkle" />
         <div>
           <p className="eyebrow">{today}</p>
           <h1>
