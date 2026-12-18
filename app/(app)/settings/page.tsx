@@ -293,8 +293,12 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         </p>
         {org.description && <p className="muted small">{org.description}</p>}
         {isAdmin && (
-          <Link href="/onboarding/details" className="button secondary small" style={{ justifySelf: "start" }}>
-            Edit name &amp; details
+          <Link
+            href="/account/workspace?from=settings"
+            className="button secondary small"
+            style={{ justifySelf: "start" }}
+          >
+            Edit workspace
           </Link>
         )}
       </section>

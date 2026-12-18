@@ -96,7 +96,10 @@ export async function saveWorkspace(_prev: WorkspaceState, formData: FormData): 
     .eq("id", org.id);
   if (error) return { status: "error", message: error.message };
   revalidatePath("/", "layout");
-  redirect(org.onboarded_at ? "/settings" : "/onboarding/icon");
+  const back = String(formData.get("return_to") || "");
+  // only our own pages, never another site
+  const safeBack = back === "/account" || back === "/settings" ? back : "/settings";
+  redirect(org.onboarded_at ? `${safeBack}?saved=workspace` : "/onboarding/icon");
 }
 
 /** Workspace icon: the uploaded picture becomes a 256 px square. */

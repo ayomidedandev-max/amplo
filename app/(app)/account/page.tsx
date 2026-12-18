@@ -1,16 +1,17 @@
-import { PhotoPicker } from "@/components/photo-picker";
 import { orgKindLabel } from "@/lib/org-kinds";
-import { ArrowRightLeft, Check, LogOut, Pencil, Plus, Settings } from "lucide-react";
+import { ArrowRightLeft, LogOut, Pencil, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { chosenName, jobTitle, userPhoto } from "@/lib/names";
-import { NameForm } from "./name-form";
+import { UserAvatar } from "@/components/user-avatar";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 
 export const metadata = { title: "Account & workspaces" };
 
-export default async function Account() {
+export default async function Account({ searchParams }: PageProps<"/account">) {
+  const savedParam = (await searchParams).saved;
+  const saved = typeof savedParam === "string" ? savedParam : null;
   const { user, org } = await requireWorkspace();
   const workspaces = await listWorkspaces(user.id);
   const others = workspaces.filter((w) => w.id !== org.id);
@@ -23,52 +24,62 @@ export default async function Account() {
         <h1>Account &amp; workspaces</h1>
       </header>
 
-      <section className="card stack-sm">
+      {saved && (
+        <p className="notice success" role="status">
+          {saved === "workspace" ? "Workspace updated." : "Your details are saved."}
+        </p>
+      )}
+
+      <section className="card stack">
         <h2>Your account</h2>
-        <PhotoPicker initialUrl={userPhoto(user)} name={name || user.email || "?"} />
-        <div className="ws-current">
-          <span className="item-body" style={{ minWidth: 0 }}>
-            {name && <b>{name}</b>}
+        <div className="profile-row">
+          <UserAvatar name={name || user.email || "?"} photo={userPhoto(user)} size={64} className="profile-photo" />
+          <span className="profile-text">
+            <b>{name ?? "Add your name"}</b>
             {jobTitle(user) && <span className="small muted">{jobTitle(user)}</span>}
-            <span className={name ? "small muted" : ""} style={{ overflowWrap: "anywhere" }}>
-              {user.email}
-            </span>
+            <span className="small muted profile-email">{user.email}</span>
             <span className="small muted">{viaGoogle ? "Signs in with Google" : "Signs in with an email link"}</span>
           </span>
         </div>
-        <NameForm current={name ?? ""} />
-        <form action="/auth/signout" method="post">
-          <button className="secondary small" type="submit">
-            Sign out <LogOut aria-hidden="true" />
-          </button>
-        </form>
+        <div className="card-actions">
+          <Link href="/account/edit" className="button secondary">
+            Edit account details <Pencil aria-hidden="true" />
+          </Link>
+          <form action="/auth/signout" method="post">
+            <button className="ghost" type="submit">
+              Sign out <LogOut aria-hidden="true" />
+            </button>
+          </form>
+        </div>
       </section>
 
-      <section className="card stack-sm">
+      <section className="card stack">
         <h2>Current workspace</h2>
-        <div className="ws-current">
-          <WorkspaceIcon logo={org.logo_url} name={org.name} size={56} />
-          <span className="item-body" style={{ minWidth: 0 }}>
+        <div className="profile-row">
+          <WorkspaceIcon logo={org.logo_url} name={org.name} size={64} />
+          <span className="profile-text">
             <b>{org.name}</b>
-            <span className="small muted">
-              {[orgKindLabel(org.kind, org.kind_other), org.parent_organization].filter(Boolean).join(" · ")}
-            </span>
+            {(orgKindLabel(org.kind, org.kind_other) || org.parent_organization) && (
+              <span className="small muted">
+                {[orgKindLabel(org.kind, org.kind_other), org.parent_organization].filter(Boolean).join(" · ")}
+              </span>
+            )}
             <span className="small muted">You&apos;re {org.role === "admin" ? "an admin" : "an editor"}</span>
           </span>
-          <Check aria-hidden="true" style={{ marginLeft: "auto", color: "var(--accent)", flex: "none" }} />
         </div>
-        <div className="row-start" style={{ gap: 8 }}>
-          {org.role === "admin" && (
-            <Link href="/onboarding/details" className="button secondary small">
-              Edit name &amp; details <Pencil aria-hidden="true" />
+        <div className="card-actions">
+          {org.role === "admin" ? (
+            <Link href="/account/workspace" className="button secondary">
+              Edit workspace <Pencil aria-hidden="true" />
+            </Link>
+          ) : (
+            <Link href="/settings" className="button secondary">
+              Workspace settings <Settings aria-hidden="true" />
             </Link>
           )}
-          <Link href="/settings" className="button secondary small">
-            Workspace settings <Settings aria-hidden="true" />
-          </Link>
           <form action={leaveWorkspace}>
             <input type="hidden" name="org_id" value={org.id} />
-            <button className="ghost small" type="submit">
+            <button className="ghost" type="submit">
               Leave this workspace
             </button>
           </form>

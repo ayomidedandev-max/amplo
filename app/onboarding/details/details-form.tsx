@@ -30,10 +30,13 @@ export function DetailsForm({
   mode,
   another = false,
   defaults,
+  returnTo = "/settings",
 }: {
   mode: "create" | "update" | "edit";
   another?: boolean;
   defaults: Defaults;
+  /** Edit mode: where Save and Cancel go back to. */
+  returnTo?: string;
 }) {
   const [state, action, pending] = useActionState<WorkspaceState, FormData>(saveWorkspace, { status: "idle" });
   const [kind, setKind] = useState(defaults.kind);
@@ -47,6 +50,7 @@ export function DetailsForm({
 
   return (
     <form action={action} className="form">
+      {mode === "edit" && <input type="hidden" name="return_to" value={returnTo} />}
       <label className="field">
         Workspace name
         <span className="hint">Usually your organization&apos;s name</span>
@@ -125,11 +129,17 @@ export function DetailsForm({
       {another && <input type="hidden" name="another" value="1" />}
       {state.status === "error" && <p className="notice error">{state.message}</p>}
       <button type="submit" className="block" disabled={pending}>
-        {pending ? (mode === "create" ? "Creating your workspace…" : "Saving…") : mode === "edit" ? "Save" : "Continue"}
+        {pending
+          ? mode === "create"
+            ? "Creating your workspace…"
+            : "Saving…"
+          : mode === "edit"
+            ? "Save changes"
+            : "Continue"}
         {mode !== "edit" && <ArrowRight aria-hidden="true" />}
       </button>
       {mode === "edit" && (
-        <Link href="/settings" className="button secondary block">
+        <Link href={returnTo} className="button secondary block">
           Cancel
         </Link>
       )}
