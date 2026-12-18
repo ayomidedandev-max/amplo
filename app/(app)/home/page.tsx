@@ -350,16 +350,23 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             )}
           </section>
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Recent posts</h2>
-            </div>
-            {!recent || recent.length === 0 ? (
+          {!recent || recent.length === 0 ? (
+            <section className="card">
+              <div className="card-head">
+                <h2>Recent posts</h2>
+              </div>
               <EmptyState tone="coral">
                 Nothing posted yet. Your first post is a tap away!{" "}
                 {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect an account to get going."}
               </EmptyState>
-            ) : (
+            </section>
+          ) : (
+            // Folded by default so Home stays short; tap "Show" to open it, like Recently deleted
+            <details className="card fold">
+              <summary>
+                <h2>Recent posts</h2>
+                <span className="pill">{recent.length}</span>
+              </summary>
               <ul className="list">
                 {(recent as unknown as Post[]).map((p) => {
                   const { day, time } = dayAndTime(p.published_at ?? p.created_at, org.timezone);
@@ -395,8 +402,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                   );
                 })}
               </ul>
-            )}
-          </section>
+            </details>
+          )}
 
           {deleted && deleted.length > 0 && (
             <details className="card fold">
