@@ -6,6 +6,10 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  // Absolute links for the share preview image (follows APP_URL, so it moves to amplo.ng with the app).
+  metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
+  openGraph: { siteName: APP_NAME, type: "website" },
+  twitter: { card: "summary_large_image" },
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "Write once, post everywhere — social media for student associations.",
 };
