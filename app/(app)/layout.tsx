@@ -1,3 +1,4 @@
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { FoldAnimator } from "@/components/fold-animator";
 import { UserAvatar } from "@/components/user-avatar";
 import { Logo } from "@/components/logo";
@@ -7,10 +8,16 @@ import { displayName, userPhoto } from "@/lib/names";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { SidebarNav, TabBar } from "@/components/nav";
 import { createClient } from "@/lib/supabase/server";
-import { requireWorkspace } from "@/lib/workspace";
+import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, org } = await requireWorkspace();
+  const workspaces = (await listWorkspaces(user.id)).map((w) => ({
+    id: w.id,
+    name: w.name,
+    logo_url: w.logo_url,
+    role: w.role,
+  }));
   const supabase = await createClient();
   const { count: unread } = await supabase
     .from("notifications")
@@ -21,7 +28,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="app">
       <aside className="sidebar">
-        <Link href="/account" className="brand switcher" aria-label={`${org.name}: your account and workspaces`}>
+        <WorkspaceSwitcher
+          currentId={org.id}
+          workspaces={workspaces}
+          className="brand switcher"
+          label={`${org.name}: switch workspace`}
+        >
           <WorkspaceIcon logo={org.logo_url} name={org.name} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="brand-name" style={{ display: "block" }}>
@@ -32,7 +44,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
           </span>
           <ChevronsUpDown aria-hidden="true" className="switcher-icon" />
-        </Link>
+        </WorkspaceSwitcher>
         <Link href="/compose" className="button new-post">
           <Plus aria-hidden="true" />
           New post
@@ -53,11 +65,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
       <div className="content">
         <header className="mobile-top">
-          <Link
-            href="/account"
-            className="brand switcher"
-            style={{ padding: 0, minWidth: 0 }}
-            aria-label={`${org.name}: your account and workspaces`}
+          <WorkspaceSwitcher
+            currentId={org.id}
+            workspaces={workspaces}
+            className="brand switcher top-switcher"
+            label={`${org.name}: switch workspace`}
           >
             <WorkspaceIcon logo={org.logo_url} name={org.name} />
             <span style={{ minWidth: 0 }}>
@@ -72,7 +84,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               </span>
             </span>
             <ChevronDown aria-hidden="true" className="switcher-icon" />
-          </Link>
+          </WorkspaceSwitcher>
           <Link href="/account" className="me-mini" aria-label="Your account">
             <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
           </Link>

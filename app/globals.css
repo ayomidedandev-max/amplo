@@ -3261,3 +3261,224 @@ button:active {
   width: 16px;
   height: 16px;
 }
+
+/* ---- Workspace switcher (tap the Amplo logo) ---- */
+button.brand.switcher {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  height: auto;
+  width: auto;
+  justify-content: flex-start;
+  font-weight: inherit;
+}
+.sidebar button.brand.switcher {
+  width: calc(100% + 12px);
+}
+button.brand.switcher:hover {
+  background: var(--field);
+  filter: none;
+}
+button.brand.switcher.top-switcher {
+  min-width: 0;
+  padding: 0;
+}
+button.brand.switcher.top-switcher:hover {
+  background: none;
+}
+.ws-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.ws-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 18 31 / 0.42);
+  animation: ws-fade 0.22s ease both;
+}
+.ws-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: var(--card);
+  border-radius: 22px 22px 0 0;
+  padding: 6px 16px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 40px rgb(20 18 31 / 0.18);
+  animation: ws-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s ease;
+  display: grid;
+  gap: 12px;
+}
+.ws-layer.closing .ws-backdrop {
+  animation: ws-fade 0.2s ease reverse both;
+}
+.ws-layer.closing .ws-sheet {
+  animation: ws-up 0.2s ease-in reverse both;
+}
+@keyframes ws-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ws-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+.ws-grabber {
+  display: grid;
+  place-items: center;
+  padding: 8px 0 2px;
+  touch-action: none;
+}
+.ws-grabber span {
+  width: 40px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--border-strong);
+}
+.ws-sheet-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.ws-sheet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ws-sheet-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.ws-sheet-list form {
+  margin: 0;
+}
+.ws-option,
+button.ws-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  height: auto;
+  padding: 10px 14px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  justify-content: flex-start;
+}
+.ws-option:hover,
+button.ws-option:hover {
+  background: var(--field);
+  filter: none;
+}
+.ws-option:active,
+button.ws-option:active {
+  transform: none;
+  background: var(--field);
+}
+.ws-option-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.ws-option-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.ws-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ws-check svg {
+  width: 15px;
+  height: 15px;
+}
+.ws-plus {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--field);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ws-plus svg {
+  width: 20px;
+  height: 20px;
+}
+.ws-footer {
+  width: 100%;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+/* Desktop: a dropdown under the logo instead of a sheet */
+@media (min-width: 821px) {
+  .ws-backdrop {
+    background: transparent;
+  }
+  .ws-sheet {
+    left: 12px;
+    right: auto;
+    bottom: auto;
+    top: 64px;
+    width: 320px;
+    max-height: calc(100vh - 90px);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 12px;
+    box-shadow: 0 16px 40px rgb(20 18 31 / 0.16);
+    animation: ws-drop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: top left;
+  }
+  .ws-layer.closing .ws-sheet {
+    animation: ws-drop 0.15s ease-in reverse both;
+  }
+  .ws-grabber {
+    display: none;
+  }
+}
+@keyframes ws-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-backdrop,
+  .ws-sheet {
+    animation: none !important;
+  }
+}
