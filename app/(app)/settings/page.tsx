@@ -74,8 +74,10 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         <div className="card-head">
           <h2>Connected accounts</h2>
           {isAdmin && (
-            <a href="/onboarding/connect" className="button secondary small">
-              Connect an account
+            <a href="/onboarding/connect" className="button secondary small" style={{ whiteSpace: "nowrap" }}>
+              <span>
+                Connect<span className="btn-label"> an account</span>
+              </span>
               <Plus aria-hidden="true" />
             </a>
           )}
@@ -83,28 +85,42 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         {accounts && accounts.length > 0 ? (
           <div>
             {accounts.map((a) => (
-              <div key={a.id} className="account-row" style={{ flexWrap: "wrap" }}>
-                <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={40} />
-                <span className="account-name">
-                  <b>{accountHandle(a.platform, a.username)}</b>{" "}
-                  <span className="muted small">{accountKind(a.platform)}</span>
+              <div key={a.id} className="account-row settings-account">
+                <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={44} />
+                <span className="settings-account-body">
+                  <b className="settings-account-name">{accountHandle(a.platform, a.username)}</b>
+                  <span className="settings-account-meta">
+                    <span className="muted small settings-account-kind">{accountKind(a.platform)}</span>
+                    <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
+                      {a.status === "connected"
+                        ? "Connected"
+                        : a.status === "expiring"
+                          ? "Expires soon"
+                          : "Disconnected"}
+                    </span>
+                  </span>
                 </span>
-                <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
-                  {a.status === "connected" ? "Connected" : a.status === "expiring" ? "Expires soon" : "Disconnected"}
-                </span>
-                {isAdmin && a.status !== "connected" && (
-                  <a href={connectHref(a.platform)} className="button secondary small">
-                    Reconnect
-                  </a>
-                )}
-                {isAdmin && a.status !== "disconnected" && (
-                  <form action={disconnectAccount}>
-                    <input type="hidden" name="account_id" value={a.id} />
-                    <button type="submit" className="danger small">
-                      Disconnect
-                      <Unplug aria-hidden="true" />
-                    </button>
-                  </form>
+                {isAdmin && (
+                  <span className="settings-account-actions">
+                    {a.status !== "connected" && (
+                      <a href={connectHref(a.platform)} className="button secondary small">
+                        Reconnect
+                      </a>
+                    )}
+                    {a.status !== "disconnected" && (
+                      <form action={disconnectAccount}>
+                        <input type="hidden" name="account_id" value={a.id} />
+                        <button
+                          type="submit"
+                          className="danger small icon-on-phone"
+                          aria-label={`Disconnect ${accountHandle(a.platform, a.username)}`}
+                        >
+                          <span className="btn-label">Disconnect</span>
+                          <Unplug aria-hidden="true" />
+                        </button>
+                      </form>
+                    )}
+                  </span>
                 )}
               </div>
             ))}

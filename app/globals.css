@@ -1970,9 +1970,18 @@ details.fold[open] > summary {
   background: var(--accent-soft);
   flex: none;
   /* A white ring and a hairline so the circle stands out on the light page glow */
+  /* thin neutral ring everywhere; the bold violet ring is for the Home row */
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3px var(--border);
+}
+.accounts-row .acct-avatar {
   box-shadow:
     0 0 0 2.5px var(--card),
     0 0 0 5px var(--accent);
+}
+.accounts-row .acct-add {
+  box-shadow: none;
 }
 .acct-add {
   box-shadow: none;
@@ -3070,4 +3079,64 @@ button:active {
   align-self: flex-start;
   border-color: transparent;
   font-weight: 600;
+}
+
+/* Settings: one connected account per row — picture | name + status | button */
+.settings-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.settings-account + .settings-account {
+  border-top: 1px solid var(--border);
+}
+.settings-account-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.settings-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.settings-account-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.settings-account-meta .pill {
+  flex: none;
+}
+.settings-account-kind {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.settings-account-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+/* On phones these buttons show just their icon (the label stays for screen readers) */
+@media (max-width: 520px) {
+  .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .icon-on-phone {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
 }
