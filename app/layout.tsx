@@ -2,6 +2,7 @@ import { APP_NAME } from "@/lib/brand";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "@fontsource/syne/700.css";
+import "@fontsource/syne/800.css";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
