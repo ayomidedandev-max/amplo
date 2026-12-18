@@ -6,7 +6,7 @@ import { Bell, CalendarDays, House, Images, PartyPopper, Plus, Settings, type Lu
 
 const LINKS: { href: string; label: string; icon: LucideIcon; soon?: boolean }[] = [
   { href: "/home", label: "Home", icon: House },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays, soon: true },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/events", label: "Events", icon: PartyPopper },
   { href: "/library", label: "Library", icon: Images, soon: true },
   { href: "/notifications", label: "Notifications", icon: Bell },

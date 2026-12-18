@@ -112,9 +112,23 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     };
   }
 
+  // From the calendar: "Plan a post for <day>" opens the composer set to schedule on that day.
+  let plannedLocal: string | undefined;
+  const asked = typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : null;
+  if (!initial && asked) {
+    const now = localNow(org.timezone); // "YYYY-MM-DDTHH:mm"
+    const today = now.slice(0, 10);
+    if (asked > today) plannedLocal = `${asked}T09:00`;
+    else if (asked === today) {
+      const nextHour = Math.min(23, Number(now.slice(11, 13)) + 1);
+      plannedLocal = `${today}T${String(nextHour).padStart(2, "0")}:00`;
+    }
+  }
+
   return (
     <ComposeForm
       initial={initial}
+      plannedLocal={plannedLocal}
       accounts={accounts as { id: string; username: string; platform: string; avatar_url: string | null }[]}
       timeZone={org.timezone}
       minLocal={localNow(org.timezone)}

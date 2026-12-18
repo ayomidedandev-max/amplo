@@ -3,7 +3,7 @@ import { FoldAnimator } from "@/components/fold-animator";
 import { UserAvatar } from "@/components/user-avatar";
 import { Logo } from "@/components/logo";
 import Link from "next/link";
-import { ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
 import { displayName, userPhoto } from "@/lib/names";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { SidebarNav, TabBar } from "@/components/nav";
@@ -85,6 +85,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             <ChevronDown aria-hidden="true" className="switcher-icon" />
           </WorkspaceSwitcher>
+          <Link href="/calendar" className="top-icon" aria-label="Calendar">
+            <CalendarDays aria-hidden="true" />
+          </Link>
           <Link href="/account" className="me-mini" aria-label="Your account">
             <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
           </Link>

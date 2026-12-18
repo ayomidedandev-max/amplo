@@ -73,12 +73,15 @@ export function ComposeForm({
   minLocal,
   favorites,
   initial,
+  plannedLocal,
   hashtagSets = [],
   frequentTags = [],
 }: {
   hashtagSets?: HashtagSet[];
   frequentTags?: string[];
   initial?: ComposeInitial;
+  /** Opened from the calendar: start in "Schedule" on this day ("YYYY-MM-DDTHH:mm"). */
+  plannedLocal?: string;
   accounts: Account[];
   timeZone: string;
   minLocal: string;
@@ -117,7 +120,7 @@ export function ComposeForm({
   const isStory = format === "story";
   const [fit, setFit] = useState<"crop" | "fit">("crop");
   const [slide, setSlide] = useState(0);
-  const [when, setWhen] = useState<"now" | "later">(initial ? "later" : "now");
+  const [when, setWhen] = useState<"now" | "later">(initial || plannedLocal ? "later" : "now");
   const [showPreview, setShowPreview] = useState(false);
 
   const fullCaption = useMemo(() => [caption.trim(), tags.join(" ")].filter(Boolean).join("\n\n"), [caption, tags]);
@@ -655,7 +658,7 @@ export function ComposeForm({
               nowLocal={minLocal}
               timeZone={timeZone}
               favorites={favorites}
-              initialLocal={initial?.scheduledLocal}
+              initialLocal={initial?.scheduledLocal ?? plannedLocal}
             />
           )}
 
