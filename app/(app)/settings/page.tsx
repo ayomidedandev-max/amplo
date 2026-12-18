@@ -1,3 +1,4 @@
+import { orgKindLabel } from "@/lib/org-kinds";
 import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
 import Link from "next/link";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
@@ -15,14 +16,6 @@ import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
 import { changeRole, removeMember, revokeInvite } from "./team-actions";
 
 export const metadata = { title: "Settings" };
-
-const KIND: Record<string, string> = {
-  student_association: "Student association or club",
-  faith_group: "Faith group",
-  non_profit: "Non-profit or NGO",
-  small_business: "Small business",
-  other: "Other",
-};
 
 export default async function Settings({ searchParams }: PageProps<"/settings">) {
   const params = await searchParams;
@@ -279,7 +272,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         </p>
         {org.parent_organization && <p className="muted">{org.parent_organization}</p>}
         <p className="muted small">
-          {KIND[org.kind] ?? org.kind} · Time zone {org.timezone}
+          {orgKindLabel(org.kind, org.kind_other)} · Time zone {org.timezone}
         </p>
         {org.description && <p className="muted small">{org.description}</p>}
         {isAdmin && (

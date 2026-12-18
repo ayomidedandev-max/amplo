@@ -15,7 +15,7 @@ export function EventFields({
           required
           maxLength={120}
           defaultValue={defaults?.name}
-          placeholder="e.g. Freshers' Welcome Party"
+          placeholder="e.g. Product launch party"
         />
       </label>
       <div className="row-start" style={{ gap: 12 }}>
@@ -32,7 +32,12 @@ export function EventFields({
         <span>
           Venue <span className="hint">Optional</span>
         </span>
-        <input name="venue" maxLength={160} defaultValue={defaults?.venue} placeholder="e.g. Main Auditorium, UNILAG" />
+        <input
+          name="venue"
+          maxLength={160}
+          defaultValue={defaults?.venue}
+          placeholder="e.g. Eko Hotel, Victoria Island"
+        />
       </label>
       <label className="field">
         <span>

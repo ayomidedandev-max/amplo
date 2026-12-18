@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: APP_NAME,
     short_name: APP_NAME,
-    description: "Plan and post to your association's social accounts.",
+    description: "Plan and post to all your organization's social accounts in one place.",
     start_url: "/home",
     display: "standalone",
     background_color: "#fff8f0",

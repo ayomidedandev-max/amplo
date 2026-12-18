@@ -240,20 +240,20 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 
   return (
     <div className="page">
-      {connected && <p className="notice success">Connected {connected}. You&apos;re ready to post.</p>}
+      {connected && <p className="notice success">{connected} is connected. You&apos;re all set to post!</p>}
       {params.welcome && (
         <p className="notice success">
-          Welcome to {org.name}! This is your Home: your accounts, what&apos;s coming up and what needs attention.
+          Welcome to {org.name} 🎉 This is your Home: your accounts, what&apos;s coming up and anything that needs you.
         </p>
       )}
       {!chosenName(user) && (
         <p className="notice info">
-          Add your name so your team sees it instead of your email. <Link href="/account">Add your name</Link>
+          Add your name so your team knows it&apos;s you. <Link href="/account">Add your name</Link>
         </p>
       )}
       {!params.welcome && org.role === "admin" && !org.onboarded_at && (
         <p className="notice info">
-          You haven&apos;t finished setting up. <Link href="/onboarding/details">Continue setup</Link>
+          Almost there! A few setup steps are left. <Link href="/onboarding/details">Pick up where you left off</Link>
         </p>
       )}
 
@@ -279,7 +279,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       {!hasAccounts && (
         <section className="card row">
           <div className="stack-sm" style={{ flex: "1 1 260px" }}>
-            <b>Setup: 1 step left</b>
+            <b>One step to go: connect an account</b>
             <div className="progress" aria-hidden="true">
               <span className="on" />
               <span className="on" />
@@ -352,12 +352,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             </div>
             {!recent || recent.length === 0 ? (
               <p className="empty">
-                Nothing posted yet.{" "}
-                {hasAccounts ? (
-                  <Link href="/compose">Write your first post</Link>
-                ) : (
-                  "Connect an account to get started."
-                )}
+                Nothing posted yet. Your first post is a tap away!{" "}
+                {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect an account to get going."}
               </p>
             ) : (
               <ul className="list">

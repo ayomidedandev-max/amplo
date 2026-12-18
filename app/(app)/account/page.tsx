@@ -1,20 +1,13 @@
+import { orgKindLabel } from "@/lib/org-kinds";
 import { ArrowRightLeft, Check, LogOut, Pencil, Plus, Settings } from "lucide-react";
 import Link from "next/link";
-import { chosenName } from "@/lib/names";
+import { chosenName, jobTitle } from "@/lib/names";
 import { NameForm } from "./name-form";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 
 export const metadata = { title: "Account & workspaces" };
-
-const KIND: Record<string, string> = {
-  student_association: "Student association",
-  faith_group: "Faith group",
-  non_profit: "Non-profit",
-  small_business: "Small business",
-  other: "Organization",
-};
 
 export default async function Account() {
   const { user, org } = await requireWorkspace();
@@ -49,6 +42,7 @@ export default async function Account() {
           </span>
           <span className="item-body" style={{ minWidth: 0 }}>
             {name && <b>{name}</b>}
+            {jobTitle(user) && <span className="small muted">{jobTitle(user)}</span>}
             <span className={name ? "small muted" : ""} style={{ overflowWrap: "anywhere" }}>
               {user.email}
             </span>
@@ -70,7 +64,7 @@ export default async function Account() {
           <span className="item-body" style={{ minWidth: 0 }}>
             <b>{org.name}</b>
             <span className="small muted">
-              {[KIND[org.kind] ?? "Organization", org.parent_organization].filter(Boolean).join(" · ")}
+              {[orgKindLabel(org.kind, org.kind_other), org.parent_organization].filter(Boolean).join(" · ")}
             </span>
             <span className="small muted">You&apos;re {org.role === "admin" ? "an admin" : "an editor"}</span>
           </span>
@@ -120,7 +114,7 @@ export default async function Account() {
             shows up here.
           </p>
         )}
-        <Link href="/onboarding?new=1" className="button small" style={{ justifySelf: "start" }}>
+        <Link href="/onboarding/details?new=1" className="button small" style={{ justifySelf: "start" }}>
           Create a new workspace <Plus aria-hidden="true" />
         </Link>
       </section>

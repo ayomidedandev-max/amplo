@@ -23,8 +23,8 @@ export default async function Team() {
       <div className="stack-sm">
         <h1>Invite your team</h1>
         <p className="muted">
-          Add the people who post for {org.name}: your PRO, publicity team or exco. You can always do this later in
-          Settings.
+          Bring in the people who post for {org.name}: your comms team, marketing crew or anyone who helps out. You can
+          always do this later in Settings.
         </p>
       </div>
       <InviteForm workspace={org.name} />

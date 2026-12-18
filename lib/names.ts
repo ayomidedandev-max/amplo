@@ -18,3 +18,9 @@ export function firstName(user: MaybeUser): string {
   const local = (user?.email ?? "").split("@")[0].split(/[._-]/)[0];
   return local ? local.charAt(0).toUpperCase() + local.slice(1) : "there";
 }
+
+/** The role they gave in onboarding ("Social media manager"), if any. */
+export function jobTitle(user: MaybeUser): string | null {
+  const t = ((user?.user_metadata ?? {}) as { job_title?: string }).job_title;
+  return t?.trim() || null;
+}

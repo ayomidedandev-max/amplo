@@ -46,7 +46,7 @@ export default async function Notifications() {
       <header className="page-head">
         <div>
           <h1>Notifications</h1>
-          <p className="muted">Posts that went out or failed, accounts that need attention, and team news.</p>
+          <p className="muted">What went out, anything that needs a fix, and news from your team.</p>
         </div>
       </header>
       <MarkRead unread={unread} />

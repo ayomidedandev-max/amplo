@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   openGraph: { siteName: APP_NAME, type: "website" },
   twitter: { card: "summary_large_image" },
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: "Write once, post everywhere — social media for student associations.",
+  description: "Write once, post everywhere. Social media made simple for teams of every kind.",
 };
 
 export const viewport: Viewport = {

@@ -6,11 +6,10 @@ import sharp from "sharp";
 import { deleteOriginal, downloadOriginal } from "@/lib/media";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { ORG_KIND_VALUES } from "@/lib/org-kinds";
 import { getOrganization, requireAdmin, requireUser, setActiveWorkspace } from "@/lib/workspace";
 
 export type WorkspaceState = { status: "idle" } | { status: "error"; message: string };
-
-const KINDS = ["student_association", "faith_group", "non_profit", "small_business", "other"];
 
 function validZone(tz: string) {
   try {
@@ -21,57 +20,79 @@ function validZone(tz: string) {
   }
 }
 
-/** Step 2: name and type. The workspace is created here; details come next. */
-export async function createWorkspace(_prev: WorkspaceState, formData: FormData): Promise<WorkspaceState> {
-  const user = await requireUser();
-  // "Create a new workspace" from the account screen is allowed even when you already have one.
-  const creatingAnother = formData.get("another") === "1";
-  if (!creatingAnother && (await getOrganization(user.id))) redirect("/onboarding/details");
-
-  const name = String(formData.get("name") || "").trim();
-  const kind = String(formData.get("kind") || "student_association");
-  const tz = String(formData.get("timezone") || "");
-  const timezone = tz && validZone(tz) ? tz : "Africa/Lagos";
-
-  const yourName = formData.has("your_name") ? String(formData.get("your_name") || "").trim() : null;
-  if (yourName !== null && !yourName) return { status: "error", message: "Type your name." };
-  if (yourName && yourName.length > 60) return { status: "error", message: "Keep your name under 60 characters." };
-  if (!name) return { status: "error", message: "Give your workspace a name." };
-  if (name.length > 120) return { status: "error", message: "The name can be at most 120 characters." };
-  if (!KINDS.includes(kind)) return { status: "error", message: "Choose what your organization does." };
-
+/** Step 2: your name and (optionally) your role. */
+export async function saveAboutYou(_prev: WorkspaceState, formData: FormData): Promise<WorkspaceState> {
+  await requireUser();
+  const name = String(formData.get("your_name") || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  const role = String(formData.get("job_title") || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!name) return { status: "error", message: "Add your name so your team knows who you are." };
+  if (name.length > 60) return { status: "error", message: "Keep your name under 60 characters." };
+  if (role.length > 60) return { status: "error", message: "Keep your role under 60 characters." };
   const supabase = await createClient();
-  if (yourName) await supabase.auth.updateUser({ data: { display_name: yourName.replace(/\s+/g, " ") } });
-  const { data: orgId, error } = await supabase.rpc("create_organization", {
-    p_name: name,
-    p_parent_organization: "",
-    p_kind: kind,
-    p_description: "",
-    p_timezone: timezone,
-  });
-  if (error) return { status: "error", message: `Couldn't create the workspace: ${error.message}` };
-  if (orgId) {
-    await createAdminClient().from("organizations").update({ onboarded_at: null }).eq("id", orgId);
-    await setActiveWorkspace(orgId as string); // the new workspace becomes the one you're in
-  }
+  const { error } = await supabase.auth.updateUser({ data: { display_name: name, job_title: role || null } });
+  if (error) return { status: "error", message: error.message };
   redirect("/onboarding/details");
 }
 
-/** Step 3: the rest of the workspace details. */
-export async function saveDetails(_prev: WorkspaceState, formData: FormData): Promise<WorkspaceState> {
-  const { org } = await requireAdmin();
-  const name = String(formData.get("name") ?? org.name).trim();
+/**
+ * Step 3: the workspace. Creates it the first time (or a new one from the account screen),
+ * otherwise saves changes — the same form is used from Settings → Edit workspace.
+ */
+export async function saveWorkspace(_prev: WorkspaceState, formData: FormData): Promise<WorkspaceState> {
+  const user = await requireUser();
+  const another = formData.get("another") === "1";
+  const existing = another ? null : await getOrganization(user.id);
+
+  const name = String(formData.get("name") || "").trim();
+  const kind = String(formData.get("kind") || "");
+  const kindOther = String(formData.get("kind_other") || "").trim();
   const parent = String(formData.get("parent") || "").trim();
   const description = String(formData.get("description") || "").trim();
-  const timezone = String(formData.get("timezone") || org.timezone);
-  if (!name) return { status: "error", message: "The workspace needs a name." };
+  const tz = String(formData.get("timezone") || "");
+  const timezone = tz && validZone(tz) ? tz : "Africa/Lagos";
+
+  if (!name) return { status: "error", message: "Give your workspace a name." };
   if (name.length > 120) return { status: "error", message: "The name can be at most 120 characters." };
+  if (!ORG_KIND_VALUES.includes(kind))
+    return { status: "error", message: "Pick what your organization specializes in." };
+  if (kind === "other" && !kindOther) return { status: "error", message: "Tell us in a few words what you do." };
+  if (kindOther.length > 60) return { status: "error", message: "Keep that under 60 characters." };
   if (parent.length > 160) return { status: "error", message: "Keep the organization name under 160 characters." };
   if (description.length > 280) return { status: "error", message: "Keep the description under 280 characters." };
-  if (!validZone(timezone)) return { status: "error", message: "Choose a time zone from the list." };
+  const kind_other = kind === "other" ? kindOther : null;
+
+  if (!existing) {
+    const supabase = await createClient();
+    const { data: orgId, error } = await supabase.rpc("create_organization", {
+      p_name: name,
+      p_parent_organization: parent,
+      p_kind: kind,
+      p_description: description,
+      p_timezone: timezone,
+    });
+    if (error) return { status: "error", message: `Couldn't create the workspace: ${error.message}` };
+    if (orgId) {
+      await createAdminClient().from("organizations").update({ kind_other, onboarded_at: null }).eq("id", orgId);
+      await setActiveWorkspace(orgId as string); // the new workspace becomes the one you're in
+    }
+    redirect("/onboarding/icon");
+  }
+
+  const { org } = await requireAdmin();
   const { error } = await createAdminClient()
     .from("organizations")
-    .update({ name, parent_organization: parent || null, description: description || null, timezone })
+    .update({
+      name,
+      kind,
+      kind_other,
+      parent_organization: parent || null,
+      description: description || null,
+      timezone,
+    })
     .eq("id", org.id);
   if (error) return { status: "error", message: error.message };
   revalidatePath("/", "layout");

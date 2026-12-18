@@ -8,7 +8,7 @@ export default function Privacy() {
       <p className="muted">Draft for testing. A full policy will replace this before public launch.</p>
       <div className="card stack">
         <p>
-          {APP_NAME} lets student associations publish content to their own social media accounts. When you connect an
+          {APP_NAME} lets organizations publish content to their own social media accounts. When you connect an
           Instagram account, {APP_NAME} receives an access token from Meta and the account&apos;s ID and username.{" "}
           {APP_NAME}
           uses these only to publish the posts you ask it to publish.

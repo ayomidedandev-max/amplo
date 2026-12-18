@@ -1,30 +1,25 @@
-import { APP_NAME } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { OnboardShell } from "@/components/onboard-shell";
 import { getOrganization, requireUser } from "@/lib/workspace";
-import { chosenName } from "@/lib/names";
-import { WorkspaceForm } from "./workspace-form";
+import { chosenName, jobTitle } from "@/lib/names";
+import { AboutForm } from "./about-form";
 
-export const metadata = { title: "Name your workspace" };
+export const metadata = { title: "About you" };
 
+/** Step 2: the person first (name and role), then their workspace on the next step. */
 export default async function Onboarding({ searchParams }: PageProps<"/onboarding">) {
-  const another = (await searchParams).new === "1";
+  // "Create a new workspace" from the account screen skips straight to the workspace step.
+  if ((await searchParams).new === "1") redirect("/onboarding/details?new=1");
   const user = await requireUser();
   const org = await getOrganization(user.id);
-  if (org && !another) redirect(org.onboarded_at ? "/home" : "/onboarding/details");
+  if (org?.onboarded_at) redirect("/home");
   return (
-    <OnboardShell step={2} back={another ? "/account" : undefined}>
+    <OnboardShell step={2}>
       <div className="stack-sm">
-        <h1>{another ? "Create a new workspace" : "Name your workspace"}</h1>
-        <p className="muted">
-          {another ? (
-            "A separate space for another association or club, with its own accounts, posts and team."
-          ) : (
-            <>This is your association&apos;s home in {APP_NAME}. Your team will join it.</>
-          )}
-        </p>
+        <h1>First, a little about you</h1>
+        <p className="muted">So your team knows who&apos;s posting. You can change this anytime.</p>
       </div>
-      <WorkspaceForm another={another} yourName={another ? undefined : chosenName(user)} />
+      <AboutForm name={chosenName(user)} role={jobTitle(user)} />
     </OnboardShell>
   );
 }

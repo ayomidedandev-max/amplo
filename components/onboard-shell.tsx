@@ -5,8 +5,8 @@ import { OnboardSlide } from "./onboard-slide";
 
 export const ONBOARD_STEPS = [
   "Create account",
-  "Name your workspace",
-  "Add details",
+  "About you",
+  "Your workspace",
   "Workspace icon",
   "Connect accounts",
   "Invite your team",

@@ -101,12 +101,12 @@ export function PublishProgress({
   }, [allOk]);
 
   const title = !finished
-    ? "Posting…"
+    ? "Sending it out…"
     : allOk
-      ? "All posted!"
+      ? "All posted! 🎉"
       : anyFailed && rows.some((r) => r.phase === "done")
         ? "Posted, but not everywhere"
-        : "It didn't go out";
+        : "That one didn't go out";
 
   return (
     <div className="page">

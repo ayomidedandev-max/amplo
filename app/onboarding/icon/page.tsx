@@ -12,7 +12,7 @@ export default async function Icon() {
     <OnboardShell step={4} back="/onboarding/details">
       <div className="stack-sm">
         <h1>Add a workspace icon</h1>
-        <p className="muted">Your association&apos;s logo, so everyone knows which workspace they&apos;re in.</p>
+        <p className="muted">Your organization&apos;s logo, so everyone knows which workspace they&apos;re in.</p>
       </div>
       <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "A"} centered />
       <Link href="/onboarding/connect" className="button block">

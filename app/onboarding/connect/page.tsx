@@ -47,7 +47,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
           </li>
           <li>
             <span>
-              You know the association account&apos;s login.
+              You know the login for your organization&apos;s account.
               <span className="hint" style={{ display: "block" }}>
                 Instagram opens so you can log in.
               </span>
