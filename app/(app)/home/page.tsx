@@ -330,13 +330,15 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           <span className="pill scheduled">Scheduled</span>
                           {formatPill(p)}
                           <span>{handles(p)}</span>
+                        </div>
+                        <div className="item-actions">
                           <Link href={`/compose?edit=${p.id}`} className="button secondary small">
-                            Edit
                             <Pencil aria-hidden="true" />
+                            Edit
                           </Link>
                           <form action={cancelScheduledPost}>
                             <input type="hidden" name="post_id" value={p.id} />
-                            <button type="submit" className="secondary small" aria-label="Cancel this scheduled post">
+                            <button type="submit" className="ghost small" aria-label="Cancel this scheduled post">
                               <X aria-hidden="true" />
                               Cancel
                             </button>

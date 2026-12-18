@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CalendarDays, Clock, Zap } from "lucide-react";
+import { TimeWheel } from "./time-wheel";
 
 // All dates here are "wall-clock" times in the workspace's time zone, handled as UTC
 // Date objects so the visitor's own device time zone never interferes.
@@ -24,7 +25,6 @@ const timeLabel = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "AM" : "PM"}`;
 };
-const TIMES = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
 const COMMON = ["09:00", "12:00", "15:00", "18:00", "20:00"];
 
 export type Favorites = { times: string[]; weekdaySlot: { weekday: number; time: string } | null };
@@ -85,6 +85,7 @@ export function SchedulePicker({
       ? { date: initialLocal.slice(0, 10), time: initialLocal.slice(11, 16) }
       : { date: quick[0].date, time: quick[0].time },
   );
+  const [showWheel, setShowWheel] = useState(() => !!initialLocal && !COMMON.includes(initialLocal.slice(11, 16)));
   const inPast = value.date < today || (value.date === today && value.time <= nowTime);
 
   const dayText = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : dayName(d, "long"));
@@ -173,20 +174,16 @@ export function SchedulePicker({
               </button>
             );
           })}
-          <select
-            aria-label="Other time"
-            className={`chip-select${commonTimes.includes(value.time) ? "" : " on"}`}
-            value={commonTimes.includes(value.time) ? "" : value.time}
-            onChange={(e) => e.target.value && setValue((v) => ({ ...v, time: e.target.value }))}
+          <button
+            type="button"
+            className={`chip${showWheel || !commonTimes.includes(value.time) ? " on" : ""}`}
+            aria-expanded={showWheel}
+            onClick={() => setShowWheel((v) => !v)}
           >
-            <option value="">Other time…</option>
-            {TIMES.map((t) => (
-              <option key={t} value={t}>
-                {timeLabel(t)}
-              </option>
-            ))}
-          </select>
+            {!commonTimes.includes(value.time) ? timeLabel(value.time) : "Other time…"}
+          </button>
         </div>
+        {showWheel && <TimeWheel value={value.time} onChange={(t) => setValue((v) => ({ ...v, time: t }))} />}
       </div>
 
       <p className={`picker-summary${inPast ? " bad" : ""}`} aria-live="polite">

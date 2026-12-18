@@ -10,6 +10,7 @@ import { CarouselPreview } from "./carousel-preview";
 import { AccountAvatar } from "@/components/account-avatar";
 import { putWithProgress } from "@/lib/client/upload";
 import { PublishProgress } from "./publish-progress";
+import { ScheduledDone } from "./scheduled-done";
 import { TikTokPanel, type TikTokInitial } from "./tiktok-panel";
 import { UsernameChips } from "./username-chips";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
@@ -263,46 +264,57 @@ export function ComposeForm({
   if (state.status === "publishing") {
     return <PublishProgress steps={state.steps} postIds={state.postIds} note={state.storyNote} />;
   }
-  if (state.status === "scheduled" || state.status === "published") {
-    const allOk = state.status === "scheduled" || state.results.every((r) => r.ok);
+  if (state.status === "scheduled") {
+    return (
+      <ScheduledDone
+        title={state.edited && !initial?.isDraft ? "Changes saved! ✨" : "Scheduled! 🗓️"}
+        message={
+          <>
+            {APP_NAME} will post it on <b>{state.when}</b> ({timeZone} time). Sit back, we&apos;ve got it.
+          </>
+        }
+        extra={
+          <>
+            {state.storyNote && <p className="notice info">{state.storyNote}</p>}
+            {state.adjusted === "crop" && (
+              <p className="hint">The photo was cropped to fit Instagram&apos;s shape rules.</p>
+            )}
+            {state.adjusted === "fit" && (
+              <p className="hint">The whole photo was kept, with blurred edges to fit Instagram.</p>
+            )}
+          </>
+        }
+        backHref={initial?.eventId ? `/events/${initial.eventId}` : "/home"}
+        backLabel={initial?.eventId ? "Back to the event" : "Back to Home"}
+      />
+    );
+  }
+  if (state.status === "published") {
+    const allOk = state.results.every((r) => r.ok);
     return (
       <div className="page">
         <section className="card stack" style={{ maxWidth: 560 }}>
-          <h1>
-            {state.status === "scheduled"
-              ? state.edited && !initial?.isDraft
-                ? "Changes saved"
-                : "Scheduled"
-              : allOk
-                ? "Published"
-                : "Some posts didn't go out"}
-          </h1>
-          {state.status === "scheduled" ? (
-            <p className="notice success">
-              {APP_NAME} will post it on {state.when} ({timeZone}).
-            </p>
-          ) : (
-            <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
-              {state.results.map((r) => (
-                <li key={r.username}>
-                  {r.username}:{" "}
-                  {r.ok ? (
-                    r.processing ? (
-                      "Processing. It usually finishes within a few minutes; you'll get a notification."
-                    ) : r.permalink ? (
-                      <a href={r.permalink} target="_blank" rel="noreferrer">
-                        view post
-                      </a>
-                    ) : (
-                      "published"
-                    )
+          <h1>{allOk ? "Published" : "Some posts didn't go out"}</h1>
+          <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
+            {state.results.map((r) => (
+              <li key={r.username}>
+                {r.username}:{" "}
+                {r.ok ? (
+                  r.processing ? (
+                    "Processing. It usually finishes within a few minutes; you'll get a notification."
+                  ) : r.permalink ? (
+                    <a href={r.permalink} target="_blank" rel="noreferrer">
+                      view post
+                    </a>
                   ) : (
-                    <span style={{ color: "var(--bad)" }}>{r.error}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                    "published"
+                  )
+                ) : (
+                  <span style={{ color: "var(--bad)" }}>{r.error}</span>
+                )}
+              </li>
+            ))}
+          </ul>
           {state.storyNote && <p className="notice info">{state.storyNote}</p>}
           {state.adjusted === "crop" && (
             <p className="hint">The photo was cropped to fit Instagram&apos;s shape rules.</p>
