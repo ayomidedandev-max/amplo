@@ -93,7 +93,14 @@ html,
 body {
   margin: 0;
 }
+html,
 body {
+  /* Never let a page be dragged sideways on a phone */
+  overflow-x: clip;
+}
+body {
+  /* Long names, emails and links wrap instead of stretching the page */
+  overflow-wrap: anywhere;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -2496,4 +2503,61 @@ details.fold[open] > summary {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Workspace icon picker */
+.logo-picker {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.logo-picker .logo-remove {
+  justify-self: start;
+}
+.logo-picker.centered {
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+.logo-picker.centered .logo-picker-text {
+  justify-items: center;
+  max-width: 320px;
+}
+.logo-picker.centered .logo-remove {
+  justify-self: center;
+}
+img,
+video {
+  max-width: 100%;
+}
+
+/* Let items in rows shrink and wrap on narrow phones instead of pushing past the edge */
+.row > *,
+.row-start > *,
+.card-head > *,
+.page-head > *,
+.meta > *,
+.account-row > *,
+.item-body > *,
+.soon-list li > * {
+  min-width: 0;
+}
+.pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Single-column grids: the column may never grow wider than the screen */
+.page,
+.stack,
+.stack-sm,
+.form,
+.item-body {
+  grid-template-columns: minmax(0, 1fr);
+  /* In rows that wrap, controls move to the next line before the text gets squeezed */
+  flex: 1 1 160px;
+}
+.account-name {
+  /* Takes the free space; drops the pill and button to the next line before squeezing the name */
+  flex: 1 1 140px;
 }

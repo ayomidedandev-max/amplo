@@ -89,7 +89,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
             {accounts.map((a) => (
               <div key={a.id} className="account-row" style={{ flexWrap: "wrap" }}>
                 <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={40} />
-                <span style={{ flex: 1 }}>
+                <span className="account-name">
                   <b>{accountHandle(a.platform, a.username)}</b>{" "}
                   <span className="muted small">{accountKind(a.platform)}</span>
                 </span>
@@ -273,7 +273,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
 
       <section className="card stack-sm">
         <h2>Workspace</h2>
-        {isAdmin && <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "S"} />}
+        {isAdmin && <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "A"} />}
         <p>
           <b>{org.name}</b>
         </p>

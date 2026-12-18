@@ -7,7 +7,16 @@ import { startUpload } from "@/app/(app)/compose/actions";
 import { removeLogo, saveLogo } from "../actions";
 
 /** Upload or replace the workspace icon. Used in onboarding and Settings. */
-export function LogoPicker({ initialUrl, initial }: { initialUrl: string | null; initial: string }) {
+export function LogoPicker({
+  initialUrl,
+  initial,
+  centered = false,
+}: {
+  initialUrl: string | null;
+  initial: string;
+  /** Onboarding: picture box in the middle, text underneath. Settings keeps it beside the text. */
+  centered?: boolean;
+}) {
   const [url, setUrl] = useState(initialUrl);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +41,7 @@ export function LogoPicker({ initialUrl, initial }: { initialUrl: string | null;
   };
 
   return (
-    <div className="row-start" style={{ gap: 20, alignItems: "center" }}>
+    <div className={centered ? "logo-picker centered" : "logo-picker"}>
       <label className="logo-drop" aria-label={url ? "Change workspace icon" : "Upload workspace icon"}>
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -45,7 +54,7 @@ export function LogoPicker({ initialUrl, initial }: { initialUrl: string | null;
         )}
         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void pick(e.target.files?.[0])} />
       </label>
-      <div className="stack-sm">
+      <div className="stack-sm logo-picker-text">
         <p className="small muted" style={{ margin: 0 }}>
           A square logo works best. We&apos;ll crop it to a square.
           {!url && ` Until then we show the letter “${initial}”.`}
@@ -55,8 +64,7 @@ export function LogoPicker({ initialUrl, initial }: { initialUrl: string | null;
         {url && !busy && (
           <button
             type="button"
-            className="ghost small"
-            style={{ justifySelf: "start" }}
+            className="ghost small logo-remove"
             onClick={async () => {
               await removeLogo();
               setUrl(null);

@@ -14,7 +14,7 @@ export default async function Icon() {
         <h1>Add a workspace icon</h1>
         <p className="muted">Your association&apos;s logo, so everyone knows which workspace they&apos;re in.</p>
       </div>
-      <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "S"} />
+      <LogoPicker initialUrl={org.logo_url} initial={org.name.trim().charAt(0).toUpperCase() || "A"} centered />
       <Link href="/onboarding/connect" className="button block">
         Continue <ArrowRight aria-hidden="true" />
       </Link>
