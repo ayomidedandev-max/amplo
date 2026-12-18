@@ -243,6 +243,11 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   return (
     <div className="page">
       {connected && <p className="notice success">{connected} is connected. You&apos;re all set to post!</p>}
+      {params.deleted && (
+        <p className="notice success" role="status">
+          The workspace was deleted. You&apos;re now in {org.name}.
+        </p>
+      )}
       {params.welcome && (
         <p className="notice success">
           Welcome to {org.name} 🎉 This is your Home: your accounts, what&apos;s coming up and anything that needs you.

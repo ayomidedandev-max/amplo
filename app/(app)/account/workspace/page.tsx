@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
 import { DetailsForm } from "@/app/onboarding/details/details-form";
 import { requireWorkspace } from "@/lib/workspace";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { DeleteWorkspace } from "./delete-workspace";
 
 export const metadata = { title: "Edit workspace" };
 
@@ -11,6 +13,10 @@ export const metadata = { title: "Edit workspace" };
 export default async function EditWorkspace({ searchParams }: PageProps<"/account/workspace">) {
   const { org } = await requireWorkspace();
   if (org.role !== "admin") redirect("/settings");
+  const { count } = await createAdminClient()
+    .from("memberships")
+    .select("user_id", { count: "exact", head: true })
+    .eq("organization_id", org.id);
   const back = (await searchParams).from === "settings" ? "/settings" : "/account";
   return (
     <div className="page" style={{ maxWidth: 560 }}>
@@ -38,6 +44,7 @@ export default async function EditWorkspace({ searchParams }: PageProps<"/accoun
           }}
         />
       </section>
+      <DeleteWorkspace name={org.name} memberCount={count ?? 1} />
     </div>
   );
 }

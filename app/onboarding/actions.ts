@@ -7,7 +7,7 @@ import { deleteOriginal, downloadOriginal } from "@/lib/media";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ORG_KIND_VALUES } from "@/lib/org-kinds";
-import { getOrganization, requireAdmin, requireUser, setActiveWorkspace } from "@/lib/workspace";
+import { getOrganization, listWorkspaces, requireAdmin, requireUser, setActiveWorkspace } from "@/lib/workspace";
 
 export type WorkspaceState = { status: "idle" } | { status: "error"; message: string };
 
@@ -147,4 +147,47 @@ export async function finishOnboarding() {
     .eq("id", org.id)
     .is("onboarded_at", null);
   redirect("/home?welcome=1");
+}
+
+export type DeleteState = { status: "idle" } | { status: "error"; message: string };
+
+/** Removes every file in one storage folder (best effort, in pages of 100). */
+async function emptyFolder(prefix: string) {
+  const storage = createAdminClient().storage.from("media");
+  for (let round = 0; round < 50; round++) {
+    const { data } = await storage.list(prefix, { limit: 100 });
+    const files = (data ?? []).filter((f) => f.id).map((f) => `${prefix}/${f.name}`);
+    if (files.length === 0) return;
+    await storage.remove(files);
+  }
+}
+
+/**
+ * Admins only: permanently deletes the current workspace. The database removes its posts, accounts,
+ * events, team and invites with it; we also clear its files. Can't be undone.
+ */
+export async function deleteWorkspace(_prev: DeleteState, formData: FormData): Promise<DeleteState> {
+  const { user, org } = await requireAdmin();
+  const typed = String(formData.get("confirm_name") || "").trim();
+  if (typed !== org.name.trim()) return { status: "error", message: `Type “${org.name}” exactly to confirm.` };
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("organizations").delete().eq("id", org.id);
+  if (error) return { status: "error", message: `Couldn't delete the workspace: ${error.message}` };
+
+  // Files are cleaned up after the data is gone; a leftover file is harmless.
+  await Promise.allSettled([
+    admin.storage.from("media").remove([`logos/${org.id}.jpg`]),
+    emptyFolder(org.id),
+    emptyFolder(`originals/${org.id}`),
+    emptyFolder(`videos/${org.id}`),
+  ]);
+
+  const remaining = await listWorkspaces(user.id);
+  revalidatePath("/", "layout");
+  if (remaining.length > 0) {
+    await setActiveWorkspace(remaining[0].id);
+    redirect("/home?deleted=1");
+  }
+  redirect("/onboarding/details");
 }
