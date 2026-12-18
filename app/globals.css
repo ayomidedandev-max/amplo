@@ -2554,7 +2554,9 @@ video {
 .form,
 .item-body {
   grid-template-columns: minmax(0, 1fr);
-  /* In rows that wrap, controls move to the next line before the text gets squeezed */
+}
+/* In list rows that wrap, controls move to the next line before the text gets squeezed */
+.item-body {
   flex: 1 1 160px;
 }
 .account-name {
