@@ -2563,3 +2563,21 @@ video {
   /* Takes the free space; drops the pill and button to the next line before squeezing the name */
   flex: 1 1 140px;
 }
+
+/* "Skip for now": still a full-size tap target, but quiet so Continue stays the obvious choice */
+.button.skip,
+button.skip {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  opacity: 0.85;
+}
+.button.skip:hover,
+button.skip:hover {
+  filter: none;
+  opacity: 1;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

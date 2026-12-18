@@ -134,7 +134,7 @@ export function DetailsForm({
         </Link>
       )}
       {mode === "update" && (
-        <Link href="/onboarding/icon" className="button secondary block">
+        <Link href="/onboarding/icon" className="button skip block">
           Skip for now
         </Link>
       )}

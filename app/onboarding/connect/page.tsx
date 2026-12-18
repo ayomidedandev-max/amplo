@@ -101,7 +101,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
           Continue <ArrowRight aria-hidden="true" />
         </Link>
       ) : (
-        <Link href={next} className="button secondary block">
+        <Link href={next} className="button skip block">
           Skip for now
         </Link>
       )}

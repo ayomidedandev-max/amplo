@@ -57,7 +57,7 @@ export default async function Team() {
             <ArrowRight aria-hidden="true" />
           </button>
         ) : (
-          <button type="submit" className="secondary block">
+          <button type="submit" className="skip block">
             Skip for now
           </button>
         )}

@@ -18,7 +18,7 @@ export default async function Icon() {
       <Link href="/onboarding/connect" className="button block">
         Continue <ArrowRight aria-hidden="true" />
       </Link>
-      <Link href="/onboarding/connect" className="button secondary block">
+      <Link href="/onboarding/connect" className="button skip block">
         Skip for now
       </Link>
     </OnboardShell>
