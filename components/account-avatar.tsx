@@ -1,5 +1,6 @@
 // A connected account's picture with a small platform badge at the bottom-right.
 
+import { Plus } from "lucide-react";
 export function PlatformBadge({ platform, size = 20 }: { platform: string; size?: number }) {
   if (platform === "linkedin")
     return (
@@ -111,7 +112,7 @@ export function AccountsRow({ accounts, canAdd }: { accounts: Acct[]; canAdd: bo
       {canAdd && (
         <a href="/onboarding/connect" className="acct" role="listitem">
           <span className="acct-avatar acct-add" style={{ width: 56, height: 56 }} aria-hidden="true">
-            +
+            <Plus />
           </span>
           <span className="acct-name">Add account</span>
           <span className="acct-status">&nbsp;</span>

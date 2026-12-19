@@ -1,6 +1,6 @@
 import { countdownLabel } from "@/lib/countdown";
 import { Shape, EmptyState } from "@/components/shapes";
-import { accountLabel } from "@/lib/platforms";
+import { accountLabel, PLATFORM_NAME } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { SetupCard, type SetupStep } from "./setup-card";
@@ -22,7 +22,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 import { chosenName, firstName } from "@/lib/names";
-import { AccountsRow } from "@/components/account-avatar";
+import { AccountsRow, PlatformBadge } from "@/components/account-avatar";
 import { EventThumb } from "../events/event-date";
 import {
   archivePost,
@@ -205,6 +205,12 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const removedOnPlatform = (p: Post) => p.post_variants.some((v) => v.removed_on_platform_at);
   const coverMedia = (p: Post) => [...p.media].sort((a, b) => a.position - b.position)[0];
   const handles = (p: Post) => p.post_variants.map((v) => usernames.get(v.social_account_id) ?? "account").join(", ");
+  // Recent posts show where they went by platform (Instagram, TikTok…), not by account name.
+  const platformOf = new Map((accounts ?? []).map((a) => [a.id as string, a.platform as string]));
+  const platforms = (p: Post) =>
+    Array.from(
+      new Set(p.post_variants.map((v) => platformOf.get(v.social_account_id)).filter((x): x is string => !!x)),
+    );
   const hasAccounts = (accounts?.length ?? 0) > 0;
   const name = firstName(user);
   const today = new Date().toLocaleDateString("en-GB", {
@@ -433,7 +439,14 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                             <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
                           )}
                           {formatPill(p)}
-                          <span>{handles(p)}</span>
+                          <span className="platform-list">
+                            {platforms(p).map((pl) => (
+                              <span key={pl} className="platform-chip">
+                                <PlatformBadge platform={pl} size={16} />
+                                {PLATFORM_NAME[pl] ?? pl}
+                              </span>
+                            ))}
+                          </span>
                           {link && !removedOnPlatform(p) && (
                             <a href={link} target="_blank" rel="noreferrer" className="button secondary small">
                               View post
