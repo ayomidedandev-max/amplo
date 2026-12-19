@@ -104,10 +104,10 @@ export function PublishProgress({
   const title = !finished
     ? "Sending it out…"
     : allOk
-      ? "All posted! 🎉"
+      ? "It's live!"
       : anyFailed && rows.some((r) => r.phase === "done")
-        ? "Posted, but not everywhere"
-        : "That one didn't go out";
+        ? "Almost! It didn't reach every account"
+        : "That one didn't make it out";
 
   return (
     <div className="page">
@@ -127,7 +127,7 @@ export function PublishProgress({
           )}
           <h1>{title}</h1>
           {!finished && <p className="muted small">Posting to each account in turn. Keep this page open.</p>}
-          {allOk && <p className="muted">Your post is live on every account.</p>}
+          {allOk && <p className="muted">Your post is out on every account. Nice work.</p>}
         </div>
 
         <ul className="publish-list">

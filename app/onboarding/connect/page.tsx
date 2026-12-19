@@ -25,7 +25,8 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
       <div className="stack-sm">
         <h1>Connect your accounts</h1>
         <p className="muted">
-          {APP_NAME} posts for you. We never see your password, and you can disconnect at any time.
+          Plug in your accounts and {APP_NAME} does the heavy lifting. We never see your password, and you can
+          disconnect at any time.
         </p>
       </div>
       {error && <p className="notice error">{error}</p>}

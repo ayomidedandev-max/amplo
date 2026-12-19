@@ -18,7 +18,7 @@ export default async function Onboarding({ searchParams }: PageProps<"/onboardin
     <OnboardShell step={2}>
       <div className="stack-sm">
         <h1>First, a little about you</h1>
-        <p className="muted">So your team knows who&apos;s posting. You can change this anytime.</p>
+        <p className="muted">Let&apos;s put a name and face to your posts. You can change this anytime.</p>
       </div>
       <PhotoPicker initialUrl={userPhoto(user)} name={chosenName(user) || user.email || "?"} />
       <AboutForm name={chosenName(user)} role={jobTitle(user)} />

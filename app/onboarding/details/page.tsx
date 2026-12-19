@@ -19,12 +19,12 @@ export default async function Details({ searchParams }: PageProps<"/onboarding/d
       ? "Edit workspace"
       : org
         ? "Your workspace"
-        : "Now, your workspace";
+        : "Now, let's set up your workspace";
   const sub = another
     ? "A separate space for another organization, with its own accounts, posts and team."
     : editing
       ? "Changes show for everyone in this workspace."
-      : "Your organization's home in Amplo. Your team will join you here.";
+      : "This is where your organization lives in Amplo. Your team will join you here.";
 
   return (
     <OnboardShell step={3} back={another ? "/account" : editing ? "/settings" : "/onboarding"}>

@@ -296,10 +296,10 @@ export function ComposeForm({
   if (state.status === "scheduled") {
     return (
       <ScheduledDone
-        title={state.edited && !initial?.isDraft ? "Changes saved! ✨" : "Scheduled! 🗓️"}
+        title={state.edited && !initial?.isDraft ? "Changes saved" : "You're all set"}
         message={
           <>
-            {APP_NAME} will post it on <b>{state.when}</b> ({timeZone} time). Sit back, we&apos;ve got it.
+            {APP_NAME} will post it on <b>{state.when}</b> ({timeZone} time). One less thing on your plate.
           </>
         }
         extra={

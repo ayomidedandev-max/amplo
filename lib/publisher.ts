@@ -316,10 +316,10 @@ async function settlePost(postId: string, actorId?: string, justNow: PublishResu
   await notify(
     post.organization_id,
     failed.length === 0
-      ? { type: "published", title: `Posted to ${done.join(", ")}`, body: snippet(post.caption), link: "/home" }
+      ? { type: "published", title: `It's live on ${done.join(", ")}`, body: snippet(post.caption), link: "/home" }
       : {
           type: "failed",
-          title: done.length ? `Posted to ${done.join(", ")}, but not everywhere` : "A post didn't go out",
+          title: done.length ? `Live on ${done.join(", ")}, but not everywhere` : "A post didn't make it out",
           body: `${failed.map((f) => `${f.name}: ${f.error ?? "failed"}`).join(" · ")} — “${snippet(post.caption, 50)}”`,
           link: "/home",
         },

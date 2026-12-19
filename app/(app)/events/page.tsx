@@ -83,7 +83,9 @@ export default async function Events({ searchParams }: PageProps<"/events">) {
         {upcoming.length ? (
           <ul className="list">{upcoming.map(card)}</ul>
         ) : (
-          <EmptyState tone="coral">No upcoming events. Add one and we&apos;ll draft its posts for you.</EmptyState>
+          <EmptyState tone="coral">
+            No events coming up. Add one and we&apos;ll draft the whole run of posts for you.
+          </EmptyState>
         )}
       </section>
       {past.length > 0 && (

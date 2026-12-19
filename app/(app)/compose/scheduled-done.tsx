@@ -8,7 +8,7 @@ import { Shape } from "@/components/shapes";
 
 const BRAND = ["#6C3BFF", "#FF5A5F", "#FFC93C", "#A68BFF"];
 
-/** "Scheduled! 🗓️": the same celebration as "All posted!", in brand colours. */
+/** "You're all set": the same celebration as "It's live!", in brand colours. */
 export function ScheduledDone({
   title,
   message,

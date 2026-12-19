@@ -67,8 +67,8 @@ export default async function Notifications() {
         <h2>Recent</h2>
         {items.length === 0 ? (
           <EmptyState tone="sun">
-            Nothing yet. You&apos;ll see a note here when a scheduled post goes out, if one fails, or when someone joins
-            the team.
+            All quiet for now. You&apos;ll hear from us here when a post goes out, if one needs a hand, or when someone
+            joins the team.
           </EmptyState>
         ) : (
           <ul className="list notif-list">

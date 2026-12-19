@@ -226,8 +226,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         <div className="stack-sm" style={{ gap: 2 }}>
           <h2>Needs attention</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            {failed.length === 1 ? "A post didn't go out." : `${failed.length} posts didn't go out.`} Try again, or
-            dismiss it once it&apos;s sorted.
+            {failed.length === 1 ? "This one didn't make it out." : `${failed.length} posts didn't make it out.`} Give
+            it another go, or dismiss it once it&apos;s sorted.
           </p>
         </div>
         {(failed as unknown as Post[]).map((p) => {
@@ -306,7 +306,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 
   return (
     <div className="page">
-      {connected && <p className="notice success">{connected} is connected. You&apos;re all set to post!</p>}
+      {connected && <p className="notice success">{connected} is connected. Time to post something great!</p>}
       {params.password && (
         <p className="notice success" role="status">
           Your new password is set. You&apos;re signed in.
@@ -320,7 +320,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       )}
       {params.welcome && (
         <p className="notice success">
-          Welcome to {org.name} 🎉 This is your Home: your accounts, what&apos;s coming up and anything that needs you.
+          Welcome to {org.name}! This is Home: your accounts, what&apos;s coming up, and anything that needs a hand.
         </p>
       )}
 
@@ -378,7 +378,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             </div>
             {!upcoming || upcoming.length === 0 ? (
               <EmptyState>
-                Nothing scheduled yet. Plan your next post and {APP_NAME} will publish it for you.
+                A quiet week so far. Plan your next post and {APP_NAME} will publish it right on time.
               </EmptyState>
             ) : (
               <ul className="list">
@@ -425,7 +425,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                 <h2>Recent posts</h2>
               </div>
               <EmptyState tone="coral">
-                Nothing posted yet. Your first post is a tap away!{" "}
+                Nothing posted yet. Your first post is just a tap away!{" "}
                 {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect an account to get going."}
               </EmptyState>
             </section>

@@ -37,8 +37,8 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
               {invite
                 ? `${signup ? "Create an account" : "Sign in"} to accept your invite${email ? ` with ${email}` : ""}.`
                 : signup
-                  ? "Social media made simple for your whole team."
-                  : "Sign in to plan and post for your team."}
+                  ? "Join in a minute. Your whole team, every account, one place."
+                  : "Good to see you. Let's get your next post out."}
             </p>
           </div>
           {error && <p className="notice error">{error}</p>}

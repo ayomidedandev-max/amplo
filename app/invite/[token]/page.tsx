@@ -52,7 +52,7 @@ async function acceptInvite(formData: FormData) {
     invite.organization_id as string,
     {
       type: "invite_accepted",
-      title: `${displayName(user)} joined ${invite.workspace}`,
+      title: `${displayName(user)} just joined ${invite.workspace}`,
       body: `They're in as ${invite.role === "admin" ? "an admin" : "an editor"}.`,
       link: "/settings",
     },

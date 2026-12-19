@@ -24,8 +24,8 @@ export default async function Landing() {
           </span>
           <h1>Write once. Post everywhere.</h1>
           <p className="muted">
-            Social media made simple for teams of every kind. Plan your posts, schedule them, and let {APP_NAME} publish
-            for you.
+            Social media made simple for teams of every kind. Plan it once, pick a time, and let {APP_NAME} get it out
+            there for you.
           </p>
         </div>
         {missing.length > 0 ? (

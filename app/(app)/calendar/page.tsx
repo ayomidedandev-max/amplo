@@ -236,7 +236,7 @@ export default async function Calendar({ searchParams }: PageProps<"/calendar">)
                   <span className="cal-chips" aria-hidden="true">
                     {list.slice(0, 3).map((it) => (
                       <span key={it.kind + it.id} className={`cal-chip ${it.status}`}>
-                        <b>{it.kind === "event" ? "🎉" : shortTime(it.time)}</b>
+                        <b>{it.kind === "event" ? "Event" : shortTime(it.time)}</b>
                         {it.title}
                       </span>
                     ))}
@@ -274,7 +274,7 @@ export default async function Calendar({ searchParams }: PageProps<"/calendar">)
           </div>
           {dayItems.length === 0 ? (
             <p className="muted small" style={{ margin: 0 }}>
-              {canPlan ? "Nothing planned for this day yet." : "Nothing went out this day."}
+              {canPlan ? "A free day. Plan something your audience will love." : "Nothing went out this day."}
             </p>
           ) : (
             <ul className="cal-list">

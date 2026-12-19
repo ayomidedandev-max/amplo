@@ -171,8 +171,8 @@ export function LibraryGrid({ items, filter }: { items: LibraryItem[]; filter: "
         <EmptyState tone="sun">
           {items.length === 0 ? (
             <>
-              <b>Your Library is empty.</b> Photos and videos from your posts show up here, or upload some to have
-              ready.
+              <b>Your Library is ready for its first photo.</b> Photos and videos from your posts show up here, or
+              upload some to have ready.
             </>
           ) : (
             <>No {filter} yet.</>
