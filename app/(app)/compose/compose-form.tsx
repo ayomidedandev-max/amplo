@@ -13,6 +13,7 @@ import { PublishProgress } from "./publish-progress";
 import { ScheduledDone } from "./scheduled-done";
 import { TikTokPanel, type TikTokInitial } from "./tiktok-panel";
 import { UsernameChips } from "./username-chips";
+import { CaptionAI } from "./caption-ai";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
@@ -82,9 +83,12 @@ export function ComposeForm({
   fromLibrary,
   hashtagSets = [],
   frequentTags = [],
+  aiCaptions = false,
 }: {
   hashtagSets?: HashtagSet[];
   frequentTags?: string[];
+  /** AI captions switched on (ANTHROPIC_API_KEY set). Off: the button still shows and says "coming soon". */
+  aiCaptions?: boolean;
   initial?: ComposeInitial;
   /** Opened from the calendar: start in "Schedule" on this day ("YYYY-MM-DDTHH:mm"). */
   plannedLocal?: string;
@@ -590,19 +594,29 @@ export function ComposeForm({
             </p>
           )}
 
-          <label className="field">
-            <span className="row">
+          <div className="field">
+            <label htmlFor="caption" className="row">
               Caption
               <span className={`counter${over ? " over" : ""}`}>{fullCaption.length} / 2,200</span>
-            </span>
-            <textarea
-              name="caption"
-              rows={6}
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="What do you want to say?"
-            />
-          </label>
+            </label>
+            <div className="caption-box">
+              <textarea
+                id="caption"
+                name="caption"
+                rows={6}
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="What do you want to say?"
+              />
+              <CaptionAI
+                enabled={aiCaptions}
+                current={caption}
+                platforms={accounts.filter((a) => selected.includes(a.id)).map((a) => a.platform)}
+                imageUrl={photos[0]?.url ?? null}
+                onCaption={setCaption}
+              />
+            </div>
+          </div>
 
           <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
 

@@ -101,3 +101,9 @@ export function missingEnv(): string[] {
  * (custom SMTP on amplo.ng). Until PASSWORD_LOGIN=on is set in Vercel, the old login page stays.
  */
 export const passwordLoginOn = () => process.env.PASSWORD_LOGIN === "on";
+
+/**
+ * AI captions work once ANTHROPIC_API_KEY is added in Vercel. Until then the AI button still shows,
+ * but tapping it just says "coming soon".
+ */
+export const aiCaptionsOn = () => !!process.env.ANTHROPIC_API_KEY;

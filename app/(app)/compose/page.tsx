@@ -1,3 +1,4 @@
+import { aiCaptionsOn } from "@/lib/config";
 import Link from "next/link";
 import { nowMs } from "@/lib/local-time";
 import { getFavorites } from "@/lib/favorites";
@@ -174,6 +175,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       favorites={favorites}
       hashtagSets={hashtags.sets}
       frequentTags={hashtags.frequent}
+      aiCaptions={aiCaptionsOn()}
     />
   );
 }
