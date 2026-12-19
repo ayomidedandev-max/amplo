@@ -4710,3 +4710,112 @@ dialog.confirm-dialog::backdrop {
 .attention-error {
   color: var(--bad);
 }
+
+/* ===================================================================
+   Calmer strokes (19 Dec): outlines only where they mean something —
+   text fields, account rings, dashed "add" spots, errors and danger.
+   Cards float on a soft shadow; pills and secondary buttons are filled.
+   =================================================================== */
+:root {
+  --shadow-card: 0 1px 2px rgb(20 18 31 / 0.04), 0 6px 18px rgb(20 18 31 / 0.05);
+  --shadow-float: 0 12px 32px rgb(20 18 31 / 0.14);
+  --soft-fill: #f4ece2;
+  --soft-fill-hover: #ebe0d2;
+}
+:root[data-theme="dark"] {
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 22px rgb(0 0 0 / 0.28);
+  --shadow-float: 0 14px 36px rgb(0 0 0 / 0.45);
+  --soft-fill: rgb(255 255 255 / 0.07);
+  --soft-fill-hover: rgb(255 255 255 / 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 22px rgb(0 0 0 / 0.28);
+    --shadow-float: 0 14px 36px rgb(0 0 0 / 0.45);
+    --soft-fill: rgb(255 255 255 / 0.07);
+    --soft-fill-hover: rgb(255 255 255 / 0.12);
+  }
+}
+
+/* Cards: no outline, a soft lift instead. Warning and danger cards keep their red edge. */
+.card {
+  border-color: transparent;
+  box-shadow: var(--shadow-card);
+}
+.card.attention,
+.danger-zone {
+  border-color: var(--bad);
+}
+.empty-art {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Pills: filled tints, no outline */
+.pill {
+  border-color: transparent;
+}
+
+/* Secondary buttons: a soft fill instead of an outline */
+.button.secondary,
+button.secondary {
+  background: var(--soft-fill);
+  border-color: transparent;
+}
+.button.secondary:hover,
+button.secondary:hover {
+  background: var(--soft-fill-hover);
+  border-color: transparent;
+}
+
+/* Floating bits rely on shadow alone */
+.setup-bar,
+.library-actions {
+  border-color: transparent;
+  box-shadow: var(--shadow-card);
+}
+.setup-bar:hover {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px var(--accent-soft),
+    var(--shadow-card);
+}
+.library-actions {
+  box-shadow: var(--shadow-float);
+}
+.cal-item {
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  background: var(--field);
+}
+.cal-day:hover {
+  border-color: transparent;
+}
+
+/* Choices, chips and day tiles: soft fills; only the picked one gets a violet edge */
+.choice {
+  border-color: transparent;
+  background: var(--soft-fill);
+}
+.choice:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.chip,
+.chip-select {
+  border-color: transparent;
+  background: var(--soft-fill);
+}
+.chip:hover {
+  background: var(--soft-fill-hover);
+  border-color: transparent;
+}
+.chip.on,
+.chip-select.on {
+  border-color: var(--accent);
+}
+.day {
+  border-color: transparent;
+  background: var(--soft-fill);
+}
