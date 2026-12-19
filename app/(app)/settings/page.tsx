@@ -72,7 +72,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
 
       <section className="card stack">
         <div className="card-head">
-          <h2>Connected accounts</h2>
+          <h2>Accounts</h2>
           {isAdmin && (
             <a href="/onboarding/connect" className="button secondary small" style={{ whiteSpace: "nowrap" }}>
               <span>

@@ -3,10 +3,10 @@ import { FoldAnimator } from "@/components/fold-animator";
 import { UserAvatar } from "@/components/user-avatar";
 import { Logo } from "@/components/logo";
 import Link from "next/link";
-import { CalendarDays, ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
 import { displayName, userPhoto } from "@/lib/names";
 import { WorkspaceIcon } from "@/components/workspace-icon";
-import { SidebarNav, TabBar } from "@/components/nav";
+import { SidebarNav, TabBar, AlertsBell } from "@/components/nav";
 import { createClient } from "@/lib/supabase/server";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 
@@ -85,16 +85,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             <ChevronDown aria-hidden="true" className="switcher-icon" />
           </WorkspaceSwitcher>
-          <Link href="/calendar" className="top-icon" aria-label="Calendar">
-            <CalendarDays aria-hidden="true" />
-          </Link>
+          <AlertsBell unread={unread ?? 0} />
           <Link href="/account" className="me-mini" aria-label="Your account">
             <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
           </Link>
         </header>
         {children}
       </div>
-      <TabBar unread={unread ?? 0} />
+      <TabBar />
       <FoldAnimator />
     </div>
   );

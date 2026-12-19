@@ -42,7 +42,26 @@ export function SidebarNav({ unread = 0 }: { unread?: number }) {
   );
 }
 
-export function TabBar({ unread = 0 }: { unread?: number }) {
+/** Phones: the bell in the top bar, with the unread count (Alerts moved here to make room for Calendar). */
+export function AlertsBell({ unread = 0 }: { unread?: number }) {
+  const path = usePathname();
+  return (
+    <Link
+      href="/notifications"
+      className={`top-icon${path.startsWith("/notifications") ? " active" : ""}`}
+      aria-label={unread > 0 ? `Alerts, ${unread} unread` : "Alerts"}
+    >
+      <Bell aria-hidden="true" />
+      {unread > 0 && (
+        <span className="nav-badge top-badge" aria-hidden="true">
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export function TabBar() {
   const path = usePathname();
   const tab = (href: string, label: string, Icon: LucideIcon, count = 0) => (
     <Link href={href} className={`tab${path.startsWith(href) ? " active" : ""}`}>
@@ -54,11 +73,11 @@ export function TabBar({ unread = 0 }: { unread?: number }) {
   return (
     <nav className="tabbar" aria-label="Main">
       {tab("/home", "Home", House)}
-      {tab("/events", "Events", PartyPopper)}
+      {tab("/calendar", "Calendar", CalendarDays)}
       <Link href="/compose" className="tab-plus" aria-label="New post">
         <Plus aria-hidden="true" />
       </Link>
-      {tab("/notifications", "Alerts", Bell, unread)}
+      {tab("/events", "Events", PartyPopper)}
       {tab("/settings", "Settings", Settings)}
     </nav>
   );
