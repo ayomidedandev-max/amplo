@@ -78,7 +78,7 @@ export function TabBar() {
         <Plus aria-hidden="true" />
       </Link>
       {tab("/events", "Events", PartyPopper)}
-      {tab("/settings", "Settings", Settings)}
+      {tab("/library", "Library", Images)}
     </nav>
   );
 }
