@@ -3,6 +3,8 @@ import { Shape, EmptyState } from "@/components/shapes";
 import { accountLabel } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { SetupCard, type SetupStep } from "./setup-card";
 import {
   Archive,
   ArchiveRestore,
@@ -240,6 +242,51 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       </section>
     ) : null;
 
+  // "Finish setting up": admins see the workspace steps too; editors just their own.
+  const isAdmin = org.role === "admin";
+  const [{ count: memberCount }, { count: inviteCount }] = isAdmin
+    ? await Promise.all([
+        supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("organization_id", org.id),
+        supabase
+          .from("invitations")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", org.id)
+          .is("accepted_at", null),
+      ])
+    : [{ count: 0 }, { count: 0 }];
+  const setupSteps: SetupStep[] = [
+    { label: "Create your account", done: true },
+    {
+      label: "Add your name and photo",
+      done: !!chosenName(user),
+      href: "/account/edit",
+      hint: "So your team knows who's posting",
+    },
+    ...(isAdmin
+      ? [
+          {
+            label: "Add a workspace icon",
+            done: !!org.logo_url,
+            href: "/account/workspace",
+            hint: "Your organization's logo",
+          },
+          {
+            label: "Connect an account",
+            done: hasAccounts,
+            href: "/onboarding/connect",
+            hint: "Instagram, LinkedIn or TikTok",
+          },
+          {
+            label: "Invite your team",
+            done: (memberCount ?? 0) > 1 || (inviteCount ?? 0) > 0,
+            href: "/settings#team",
+            hint: "Bring in the people who post with you",
+          },
+        ]
+      : []),
+  ];
+  const showSetup = setupSteps.some((s) => !s.done) && (await cookies()).get(`setup_hidden_${org.id}`)?.value !== "1";
+
   return (
     <div className="page">
       {connected && <p className="notice success">{connected} is connected. You&apos;re all set to post!</p>}
@@ -256,16 +303,6 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       {params.welcome && (
         <p className="notice success">
           Welcome to {org.name} 🎉 This is your Home: your accounts, what&apos;s coming up and anything that needs you.
-        </p>
-      )}
-      {!chosenName(user) && (
-        <p className="notice info">
-          Add your name so your team knows it&apos;s you. <Link href="/account/edit">Add your name</Link>
-        </p>
-      )}
-      {!params.welcome && org.role === "admin" && !org.onboarded_at && (
-        <p className="notice info">
-          Almost there! A few setup steps are left. <Link href="/onboarding/details">Pick up where you left off</Link>
         </p>
       )}
 
@@ -285,6 +322,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
           </Link>
         )}
       </div>
+
+      {showSetup && <SetupCard steps={setupSteps} />}
 
       {hasAccounts && <AccountsRow accounts={accounts!} canAdd={org.role === "admin"} />}
 

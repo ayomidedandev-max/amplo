@@ -135,7 +135,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         </p>
       </section>
 
-      <section className="card stack">
+      <section className="card stack" id="team">
         <div className="card-head">
           <h2>Team</h2>
           <span className="pill">{members.length}</span>
