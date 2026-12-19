@@ -205,6 +205,20 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     existingMedia = (data ?? []) as typeof existingMedia;
   }
 
+  // Photos and videos picked from the Library ("library:<mediaId>").
+  const libraryIds = [...uploadPaths, videoRef ?? ""]
+    .filter((r) => r.startsWith("library:"))
+    .map((r) => r.slice("library:".length));
+  let libraryMedia: typeof existingMedia = [];
+  if (libraryIds.length) {
+    const { data } = await admin
+      .from("media")
+      .select("id, storage_path, public_url, width, height, bytes, kind, mime_type, duration_seconds")
+      .eq("organization_id", org.id)
+      .in("id", libraryIds);
+    libraryMedia = (data ?? []) as typeof existingMedia;
+  }
+
   // 1. Prepare and store the photos now, so a scheduled post has everything it needs later.
   //    In a carousel, every photo takes the first photo's final shape (Instagram's rule).
   //    Items are either new uploads ("originals/…") or photos the post already has ("existing:<id>").
@@ -226,7 +240,22 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     // Stories are tall (9:16); feed posts keep Instagram's 4:5 to 1.91:1 range.
     let targetRatio: number | undefined = format === "story" ? 9 / 16 : undefined;
     if (videoRef) {
-      if (videoRef.startsWith("existing:")) {
+      if (videoRef.startsWith("library:")) {
+        // The same video file, attached to this post as well (it's only deleted once nothing uses it).
+        const m = libraryMedia.find((x) => x.id === videoRef.slice("library:".length) && x.kind === "video");
+        if (!m)
+          return { status: "error", message: "That video is no longer in the Library. Remove it and add it again." };
+        items.push({
+          path: m.storage_path,
+          publicUrl: m.public_url,
+          width: m.width,
+          height: m.height,
+          bytes: m.bytes,
+          kind: "video",
+          mime: m.mime_type,
+          duration: m.duration_seconds,
+        });
+      } else if (videoRef.startsWith("existing:")) {
         const m = existingMedia.find((x) => x.id === videoRef.slice("existing:".length) && x.kind === "video");
         if (!m) return { status: "error", message: "The video is no longer available. Remove it and add it again." };
         items.push({
@@ -253,6 +282,19 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       }
     }
     for (const ref of uploadPaths) {
+      if (ref.startsWith("library:")) {
+        // Library photos keep their own shape, so fit a fresh copy to this post (the Library copy stays).
+        const m = libraryMedia.find((x) => x.id === ref.slice("library:".length) && x.kind !== "video");
+        if (!m) return { status: "error", message: "A photo is no longer in the Library. Remove it and try again." };
+        const { data: blob } = await admin.storage.from("media").download(m.storage_path);
+        if (!blob) throw new Error("Couldn't read a photo from the Library.");
+        const prepared = await prepareForInstagram(Buffer.from(await blob.arrayBuffer()), fit, targetRatio);
+        targetRatio ??= prepared.ratio;
+        adjusted ??= prepared.adjusted;
+        const saved = await storePublicJpeg(org.id, prepared.buffer);
+        items.push({ ...saved, width: prepared.width, height: prepared.height, bytes: prepared.buffer.length });
+        continue;
+      }
       if (ref.startsWith("existing:")) {
         const m = existingMedia.find((x) => x.id === ref.slice("existing:".length));
         if (!m)

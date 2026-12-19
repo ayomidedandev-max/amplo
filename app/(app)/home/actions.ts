@@ -90,7 +90,7 @@ export async function deletePostNow(formData: FormData) {
         .from("media")
         .select("storage_path")
         .in("storage_path", paths)
-        .not("post_id", "in", `(${ids.join(",")})`)
+        .or(`post_id.is.null,post_id.not.in.(${ids.join(",")})`)
     : { data: [] };
   const keep = new Set((shared ?? []).map((m) => m.storage_path));
   const toDelete = paths.filter((x) => !keep.has(x));

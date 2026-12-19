@@ -3,7 +3,7 @@
 import { PLATFORM_NAME, accountKind } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap } from "lucide-react";
+import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap, Images } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
@@ -60,6 +60,11 @@ export type ComposeInitial = {
   eventId?: string | null;
   isDraft?: boolean;
 };
+/** Photos or a video picked in the Library ("Use in a post"). */
+export type LibraryPick = {
+  photos: { id: string; url: string; ratio: number }[];
+  video: { id: string; url: string; width: number; height: number; duration: number } | null;
+};
 type Upload =
   | { state: "idle" }
   | { state: "uploading"; progress: number }
@@ -74,6 +79,7 @@ export function ComposeForm({
   favorites,
   initial,
   plannedLocal,
+  fromLibrary,
   hashtagSets = [],
   frequentTags = [],
 }: {
@@ -82,6 +88,7 @@ export function ComposeForm({
   initial?: ComposeInitial;
   /** Opened from the calendar: start in "Schedule" on this day ("YYYY-MM-DDTHH:mm"). */
   plannedLocal?: string;
+  fromLibrary?: LibraryPick;
   accounts: Account[];
   timeZone: string;
   minLocal: string;
@@ -100,7 +107,16 @@ export function ComposeForm({
         size: 0,
         ratio: p.ratio,
         upload: { state: "done", path: `existing:${p.id}` },
-      })) ?? [],
+      })) ??
+      fromLibrary?.photos.map((p, i) => ({
+        id: `lib-${p.id}`,
+        url: p.url,
+        name: `Photo ${i + 1}`,
+        size: 0,
+        ratio: p.ratio,
+        upload: { state: "done", path: `library:${p.id}` },
+      })) ??
+      [],
   );
   const [pickError, setPickError] = useState<string | null>(null);
   const [video, setVideo] = useState<Video | null>(() =>
@@ -114,7 +130,17 @@ export function ComposeForm({
           height: initial.video.height,
           upload: { state: "done", path: `existing:${initial.video.id}` },
         }
-      : null,
+      : fromLibrary?.video
+        ? {
+            url: fromLibrary.video.url,
+            name: "Video",
+            size: 0,
+            duration: fromLibrary.video.duration,
+            width: fromLibrary.video.width,
+            height: fromLibrary.video.height,
+            upload: { state: "done", path: `library:${fromLibrary.video.id}` },
+          }
+        : null,
   );
   const [format, setFormat] = useState<"feed" | "reel" | "story">(initial?.format ?? "feed");
   const isStory = format === "story";
@@ -205,7 +231,7 @@ export function ComposeForm({
   const removeVideo = () => {
     if (!video) return;
     if (video.url.startsWith("blob:")) URL.revokeObjectURL(video.url);
-    if (video.upload.state === "done" && !video.upload.path.startsWith("existing:"))
+    if (video.upload.state === "done" && !/^(existing|library):/.test(video.upload.path))
       void discardUpload(video.upload.path);
     setVideo(null);
     setFormat((fm) => (fm === "story" ? "story" : "feed"));
@@ -258,7 +284,7 @@ export function ComposeForm({
     setSlide(0);
     if (photo.url.startsWith("blob:")) URL.revokeObjectURL(photo.url);
     // Only brand-new uploads are thrown away; existing photos are handled when you save.
-    if (photo.upload.state === "done" && !photo.upload.path.startsWith("existing:"))
+    if (photo.upload.state === "done" && !/^(existing|library):/.test(photo.upload.path))
       void discardUpload(photo.upload.path);
   };
   const over = fullCaption.length > 2200;
@@ -392,6 +418,11 @@ export function ComposeForm({
                     : `Up to ${MAX_PHOTOS} photos, or 1 video`}
               </span>
             </span>
+            {!video && photos.length === 0 && !initial && (
+              <Link href="/library" className="small library-link">
+                <Images aria-hidden="true" /> Pick from your Library
+              </Link>
+            )}
             {video ? (
               <div className="video-tile">
                 <video src={video.url} muted playsInline controls preload="metadata" />

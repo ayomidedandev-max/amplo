@@ -173,7 +173,11 @@ export async function POST(request: NextRequest) {
     const paths = ((p.media ?? []) as { storage_path: string }[]).map((m) => m.storage_path);
     // Only delete a file if no other post (e.g. a "Post again" copy) still uses it.
     const { data: shared } = paths.length
-      ? await admin.from("media").select("storage_path").in("storage_path", paths).neq("post_id", p.id)
+      ? await admin
+          .from("media")
+          .select("storage_path")
+          .in("storage_path", paths)
+          .or(`post_id.is.null,post_id.neq.${p.id}`)
       : { data: [] };
     const keep = new Set((shared ?? []).map((m) => m.storage_path));
     const toDelete = paths.filter((x) => !keep.has(x));

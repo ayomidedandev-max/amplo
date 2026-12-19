@@ -8,7 +8,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon; soon?: boolean }[]
   { href: "/home", label: "Home", icon: House },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/events", label: "Events", icon: PartyPopper },
-  { href: "/library", label: "Library", icon: Images, soon: true },
+  { href: "/library", label: "Library", icon: Images },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

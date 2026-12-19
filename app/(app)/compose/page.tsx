@@ -5,7 +5,7 @@ import { getHashtagData } from "@/lib/hashtags";
 import { createClient } from "@/lib/supabase/server";
 import type { TikTokInitial } from "./tiktok-panel";
 import { requireWorkspace } from "@/lib/workspace";
-import { ComposeForm, type ComposeInitial } from "./compose-form";
+import { ComposeForm, type ComposeInitial, type LibraryPick } from "./compose-form";
 
 export const metadata = { title: "New post" };
 // Publishing waits for Instagram to process the photo.
@@ -112,6 +112,44 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     };
   }
 
+  // From the Library: "Use in a post" arrives with ?media=<id>,<id>.
+  let fromLibrary: LibraryPick | undefined;
+  const mediaIds =
+    !initial && typeof params.media === "string"
+      ? params.media
+          .split(",")
+          .filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+          .slice(0, 10)
+      : [];
+  if (mediaIds.length) {
+    const { data: rows } = await supabase
+      .from("media")
+      .select("id, public_url, width, height, kind, duration_seconds")
+      .eq("organization_id", org.id)
+      .in("id", mediaIds);
+    const ordered = mediaIds.map((id) => (rows ?? []).find((r) => r.id === id)).filter((r) => !!r);
+    const vid = ordered.find((r) => r.kind === "video");
+    fromLibrary = vid
+      ? {
+          photos: [],
+          video: {
+            id: vid.id,
+            url: vid.public_url,
+            width: vid.width ?? 0,
+            height: vid.height ?? 0,
+            duration: Number(vid.duration_seconds ?? 0),
+          },
+        }
+      : {
+          photos: ordered.map((r) => ({
+            id: r.id,
+            url: r.public_url,
+            ratio: r.width && r.height ? r.width / r.height : 1,
+          })),
+          video: null,
+        };
+  }
+
   // From the calendar: "Plan a post for <day>" opens the composer set to schedule on that day.
   let plannedLocal: string | undefined;
   const asked = typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : null;
@@ -129,6 +167,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     <ComposeForm
       initial={initial}
       plannedLocal={plannedLocal}
+      fromLibrary={fromLibrary}
       accounts={accounts as { id: string; username: string; platform: string; avatar_url: string | null }[]}
       timeZone={org.timezone}
       minLocal={localNow(org.timezone)}
