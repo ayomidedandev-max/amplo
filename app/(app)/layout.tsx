@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { AccountMenu } from "@/components/account-menu";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { FoldAnimator } from "@/components/fold-animator";
+import { InstallCapture } from "@/components/install-prompt";
 import { UserAvatar } from "@/components/user-avatar";
 import { Logo } from "@/components/logo";
 import Link from "next/link";
@@ -104,6 +105,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </AccountMenu>
           </div>
         </header>
+        <InstallCapture />
         {children}
       </div>
       <TabBar />

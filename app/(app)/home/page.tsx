@@ -4,6 +4,7 @@ import { accountLabel, PLATFORM_NAME } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { SetupCard, type SetupStep } from "./setup-card";
+import { InstallBar } from "@/components/install-prompt";
 import {
   Archive,
   ArchiveRestore,
@@ -342,6 +343,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       </div>
 
       {showSetup && <SetupCard steps={setupSteps} />}
+      <InstallBar />
 
       {hasAccounts && <AccountsRow accounts={accounts!} canAdd={org.role === "admin"} />}
 

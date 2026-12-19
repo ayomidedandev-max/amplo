@@ -5138,3 +5138,75 @@ button.library-all {
     animation: none;
   }
 }
+
+/* Install Amplo bar on Home */
+.install-bar {
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  padding: 12px 10px 12px 12px;
+  display: grid;
+  gap: 10px;
+  animation: install-in 0.35s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+.install-bar.leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+@keyframes install-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.install-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.install-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex: none;
+}
+.install-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.install-text .small {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.install-row .button {
+  flex: none;
+  white-space: nowrap;
+  gap: 6px;
+}
+.install-close {
+  flex: none;
+  padding: 0 6px;
+  min-width: 32px;
+}
+.install-steps {
+  margin: 0;
+  padding: 10px 12px 2px 34px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.install-glyph {
+  vertical-align: -3px;
+  color: var(--accent);
+}
+@media (max-width: 380px) {
+  .install-text .small {
+    display: none;
+  }
+}
