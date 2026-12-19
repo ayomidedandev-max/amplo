@@ -48,13 +48,34 @@ export function WorkspaceSwitcher({
   };
 
   // close when the page changes (e.g. after "Create a new workspace")
+  // A switch always lands on Home, so if you were already there the address doesn't change:
+  // close and unlock as soon as the current workspace changes instead.
+  const lastWorkspace = useRef(currentId);
+  useEffect(() => {
+    if (lastWorkspace.current !== currentId) {
+      lastWorkspace.current = currentId;
+      setOpen(false);
+      setClosing(false);
+      setSwitching(null);
+      setDrag(0);
+    }
+  }, [currentId]);
+
   const lastPath = useRef(pathname);
   useEffect(() => {
     if (lastPath.current !== pathname) {
       lastPath.current = pathname;
       setOpen(false);
+      setSwitching(null);
     }
   }, [pathname]);
+
+  // If a switch never completes (e.g. a dropped connection), unlock after a while so you can try again.
+  useEffect(() => {
+    if (!switching) return;
+    const t = window.setTimeout(() => setSwitching(null), 10000);
+    return () => window.clearTimeout(t);
+  }, [switching]);
 
   useEffect(() => {
     if (!open) return;
