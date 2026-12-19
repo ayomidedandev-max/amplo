@@ -5077,3 +5077,64 @@ button.library-all {
     animation: none;
   }
 }
+
+/* AI icon v2: bigger, bolder sparkle with a white outline, no circle behind it, slower gradient */
+.ai-cap-btn {
+  width: 40px;
+  height: 40px;
+  background: none;
+  filter: drop-shadow(1.6px 0 0 #fff) drop-shadow(-1.6px 0 0 #fff) drop-shadow(0 1.6px 0 #fff)
+    drop-shadow(0 -1.6px 0 #fff) drop-shadow(0 1px 3px rgba(20, 18, 31, 0.28));
+}
+.ai-cap-icon {
+  width: 28px;
+  height: 28px;
+  animation-duration: 10s;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1Q11.7 7.3 18 9Q11.7 10.7 10 17Q8.3 10.7 2 9Q8.3 7.3 10 1Z'/%3E%3Cpath d='M18.5 12.5Q19.3 15.7 22.5 16.5Q19.3 17.3 18.5 20.5Q17.7 17.3 14.5 16.5Q17.7 15.7 18.5 12.5Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1Q11.7 7.3 18 9Q11.7 10.7 10 17Q8.3 10.7 2 9Q8.3 7.3 10 1Z'/%3E%3Cpath d='M18.5 12.5Q19.3 15.7 22.5 16.5Q19.3 17.3 18.5 20.5Q17.7 17.3 14.5 16.5Q17.7 15.7 18.5 12.5Z'/%3E%3C/svg%3E");
+}
+
+/* AI icon v3: real SVG outline instead of stacked shadows */
+.ai-cap-btn {
+  filter: drop-shadow(0 1px 2.5px rgba(20, 18, 31, 0.25));
+}
+.ai-cap-icon {
+  width: 30px;
+  height: 30px;
+  overflow: visible;
+  background: none;
+  animation: none;
+  -webkit-mask: none;
+  mask: none;
+}
+
+/* AI icon v4: white outline SVG + CSS gradient sparkle stacked */
+.ai-cap-btn {
+  position: relative;
+}
+.ai-cap-outline,
+.ai-cap-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+}
+.ai-cap-outline {
+  overflow: visible;
+}
+.ai-cap-icon {
+  background: linear-gradient(120deg, #6c3bff, #ff5a5f, #ffc93c, #a68bff, #6c3bff);
+  background-size: 300% 300%;
+  animation: ai-flow 10s ease-in-out infinite;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1Q11.7 7.3 18 9Q11.7 10.7 10 17Q8.3 10.7 2 9Q8.3 7.3 10 1Z'/%3E%3Cpath d='M18.5 12.5Q19.3 15.7 22.5 16.5Q19.3 17.3 18.5 20.5Q17.7 17.3 14.5 16.5Q17.7 15.7 18.5 12.5Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 1Q11.7 7.3 18 9Q11.7 10.7 10 17Q8.3 10.7 2 9Q8.3 7.3 10 1Z'/%3E%3Cpath d='M18.5 12.5Q19.3 15.7 22.5 16.5Q19.3 17.3 18.5 20.5Q17.7 17.3 14.5 16.5Q17.7 15.7 18.5 12.5Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-cap-icon {
+    animation: none;
+  }
+}

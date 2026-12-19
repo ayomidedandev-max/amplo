@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { suggestCaption } from "./ai-actions";
 
+const BIG = "M10 1Q11.7 7.3 18 9Q11.7 10.7 10 17Q8.3 10.7 2 9Q8.3 7.3 10 1Z";
+const SMALL = "M18.5 12.5Q19.3 15.7 22.5 16.5Q19.3 17.3 18.5 20.5Q17.7 17.3 14.5 16.5Q17.7 15.7 18.5 12.5Z";
+
 /** Makes a small JPEG copy of the first photo for Claude to look at. Returns null if it can't. */
 async function thumbnail(url: string | null): Promise<string | null> {
   if (!url) return null;
@@ -89,6 +92,13 @@ export function CaptionAI({
         title="Write with AI"
         onClick={() => (enabled ? setOpen((o) => !o) : setToast(true))}
       >
+        {/* White outline underneath, moving gradient sparkle on top */}
+        <svg className="ai-cap-outline" viewBox="0 0 24 24" aria-hidden="true">
+          <g fill="#fff" stroke="#fff" strokeWidth="2.4" strokeLinejoin="round">
+            <path d={BIG} />
+            <path d={SMALL} />
+          </g>
+        </svg>
         <span className="ai-cap-icon" aria-hidden="true" />
       </button>
 
