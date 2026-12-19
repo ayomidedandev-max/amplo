@@ -97,26 +97,42 @@ export async function deleteFromLibrary(formData: FormData) {
     const ours = paths.filter((p) => (rows ?? []).some((r) => r.storage_path === p));
     const free = ours.filter((p) => !inUse.has(p));
     const used = ours.filter((p) => inUse.has(p));
-    if (used.length)
-      await admin
+    const fail = (what: string, err: { message: string } | null) => {
+      if (err) {
+        console.error(`[library] ${what}:`, err.message);
+        redirect(`/library?failed=1${show === "photos" || show === "videos" ? `&show=${show}` : ""}`);
+      }
+    };
+    if (used.length) {
+      const { error } = await admin
         .from("media")
         .update({ hidden_from_library: true })
         .eq("organization_id", org.id)
         .in("storage_path", used);
+      fail("hide", error);
+    }
     if (free.length) {
-      await admin.from("media").delete().eq("organization_id", org.id).is("post_id", null).in("storage_path", free);
+      const { error } = await admin
+        .from("media")
+        .delete()
+        .eq("organization_id", org.id)
+        .is("post_id", null)
+        .in("storage_path", free);
+      fail("delete", error);
       // Delete the file only once nothing else (e.g. a post in Recently deleted) points at it.
       const { data: still } = await admin.from("media").select("storage_path").in("storage_path", free);
       const keep = new Set((still ?? []).map((r) => r.storage_path as string));
       const files = free.filter((p) => !keep.has(p));
       if (files.length) await admin.storage.from("media").remove(files);
       // Anything left (only used by a deleted post) just leaves the Library.
-      if (keep.size)
-        await admin
+      if (keep.size) {
+        const { error: hideError } = await admin
           .from("media")
           .update({ hidden_from_library: true })
           .eq("organization_id", org.id)
           .in("storage_path", [...keep]);
+        fail("hide", hideError);
+      }
     }
     revalidatePath("/library");
     const q = new URLSearchParams({ deleted: String(ours.length) });

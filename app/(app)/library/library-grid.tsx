@@ -87,10 +87,12 @@ export function LibraryGrid({
   items,
   filter: initialFilter,
   deleted = 0,
+  failed = false,
 }: {
   items: LibraryItem[];
   filter: Filter;
   deleted?: number;
+  failed?: boolean;
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>(initialFilter);
@@ -103,9 +105,11 @@ export function LibraryGrid({
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "info" | "error" | "success"; text: string } | null>(
-    deleted
-      ? { tone: "success", text: `Deleted ${deleted} ${deleted === 1 ? "item" : "items"} from the Library.` }
-      : null,
+    failed
+      ? { tone: "error", text: "Those items couldn't be deleted just now. Please try again." }
+      : deleted
+        ? { tone: "success", text: `Deleted ${deleted} ${deleted === 1 ? "item" : "items"} from the Library.` }
+        : null,
   );
 
   const shown = items.filter((i) =>

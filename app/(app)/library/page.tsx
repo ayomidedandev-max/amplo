@@ -25,7 +25,7 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
   const { data } = await supabase
     .from("media")
     .select(
-      "id, storage_path, public_url, kind, width, height, duration_seconds, created_at, post_id, posts(deleted_at)",
+      "id, storage_path, public_url, kind, width, height, duration_seconds, created_at, post_id, hidden_from_library, posts(deleted_at)",
     )
     .eq("organization_id", org.id)
     .order("created_at", { ascending: false })
@@ -68,9 +68,12 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
         </div>
       </header>
       <LibraryGrid
+        // Start fresh (selection cleared, message shown) whenever the set of items changes.
+        key={`${items.map((i) => i.id).join(",")}|${params.deleted ?? ""}|${params.failed ?? ""}`}
         items={items}
         filter={filter}
         deleted={typeof params.deleted === "string" ? Number(params.deleted) || 0 : 0}
+        failed={params.failed === "1"}
       />
     </div>
   );
