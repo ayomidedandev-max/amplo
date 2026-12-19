@@ -1,15 +1,11 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { EmptyState } from "@/components/shapes";
-import { orgKindLabel } from "@/lib/org-kinds";
 import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
 import Link from "next/link";
-import { WorkspaceIcon } from "@/components/workspace-icon";
 import { chosenName, userPhoto } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
-import { Pencil, Plus, Unplug, UserMinus } from "lucide-react";
+import { Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
-import { cookies } from "next/headers";
-import { ThemePicker } from "@/components/theme-picker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
@@ -25,8 +21,6 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const { user, org } = await requireWorkspace();
   const isAdmin = org.role === "admin";
   const supabase = await createClient();
-  const savedTheme = (await cookies()).get("theme")?.value;
-  const theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "auto";
   const admin = createAdminClient();
 
   const [{ data: accounts }, { data: memberships }, { data: invites }, { data: hashtagSets }] = await Promise.all([
@@ -252,12 +246,6 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
       </section>
 
       <section className="card stack-sm">
-        <h2>Appearance</h2>
-        <p className="small muted">Automatic matches your phone or computer. Your choice is saved on this device.</p>
-        <ThemePicker initial={theme} />
-      </section>
-
-      <section className="card stack-sm">
         <h2>Saved hashtag sets</h2>
         {hashtagSets && hashtagSets.length > 0 ? (
           <ul className="list">
@@ -282,28 +270,6 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           <p className="small muted">
             None yet. In New post, add hashtags and tap “Save these as a set” to reuse them with one tap.
           </p>
-        )}
-      </section>
-
-      <section className="card stack">
-        <h2>Workspace</h2>
-        <div className="profile-row">
-          <WorkspaceIcon logo={org.logo_url} name={org.name} size={64} />
-          <span className="profile-text">
-            <b>{org.name}</b>
-            {org.parent_organization && <span className="small muted">{org.parent_organization}</span>}
-            <span className="small muted">
-              {orgKindLabel(org.kind, org.kind_other)} · Time zone {org.timezone}
-            </span>
-            {org.description && <span className="small muted">{org.description}</span>}
-          </span>
-        </div>
-        {isAdmin && (
-          <div className="card-actions">
-            <Link href="/account/workspace?from=settings" className="button secondary">
-              Edit workspace <Pencil aria-hidden="true" />
-            </Link>
-          </div>
         )}
       </section>
     </div>

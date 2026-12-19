@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronRight, LogOut, Pencil, Settings, Shield, UserRound, X } from "lucide-react";
+import { Building2, ChevronRight, LogOut, Settings, Shield, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -147,8 +147,12 @@ export function AccountMenu({
 
               <nav className="am-list" aria-label="Account">
                 {item("/account/edit", UserRound, "Profile", "Name, photo and password")}
-                {item("/account", Building2, "Workspaces", "Switch, create or delete")}
-                {isAdmin && item("/account/workspace", Pencil, "Edit workspace", "Logo, name and details")}
+                {item(
+                  "/account",
+                  Building2,
+                  "Workspaces",
+                  isAdmin ? "Switch, edit, create or delete" : "Switch, create or leave",
+                )}
                 {item("/settings", Settings, "Settings", "Accounts, team and hashtags")}
               </nav>
 
