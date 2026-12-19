@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/workspace";
 
-/** "Hide for now": tucks the setup card away in this browser for two weeks. */
+/** "Hide for now": shrinks the setup card to a slim progress bar in this browser for two weeks. */
 export async function hideSetupCard() {
   const { org } = await requireWorkspace();
   (await cookies()).set(`setup_hidden_${org.id}`, "1", {

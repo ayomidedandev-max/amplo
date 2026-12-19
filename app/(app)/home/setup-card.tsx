@@ -6,9 +6,35 @@ import { hideSetupCard } from "./setup-actions";
 export type SetupStep = { label: string; done: boolean; href?: string; hint?: string };
 
 /** One "Finish setting up" card with a checklist, instead of separate reminders. */
-export function SetupCard({ steps }: { steps: SetupStep[] }) {
+export function SetupCard({ steps, compact = false }: { steps: SetupStep[]; compact?: boolean }) {
   const done = steps.filter((s) => s.done).length;
   const pct = Math.round((done / steps.length) * 100);
+  const next = steps.find((s) => !s.done && s.href);
+
+  // Hidden: a slim bar that keeps the progress and goes straight to the next step.
+  if (compact && next?.href) {
+    return (
+      <Link
+        href={next.href}
+        className="setup-bar"
+        aria-label={`Finish setting up, ${done} of ${steps.length} done. Next: ${next.label}`}
+      >
+        <span className="setup-bar-text">
+          <b>Finish setting up</b>
+          <span className="small muted">
+            {done} of {steps.length} done · Next: {next.label}
+          </span>
+          <span className="setup-progress" aria-hidden="true">
+            <span style={{ width: `${pct}%` }} />
+          </span>
+        </span>
+        <span className="setup-bar-go" aria-hidden="true">
+          <ChevronRight />
+        </span>
+      </Link>
+    );
+  }
+
   return (
     <section className="card setup-card" aria-labelledby="setup-title">
       <Shape name="sparkle" className="deco-sun deco-twinkle setup-sparkle" />

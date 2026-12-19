@@ -285,7 +285,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         ]
       : []),
   ];
-  const showSetup = setupSteps.some((s) => !s.done) && (await cookies()).get(`setup_hidden_${org.id}`)?.value !== "1";
+  const showSetup = setupSteps.some((s) => !s.done);
+  const setupHidden = (await cookies()).get(`setup_hidden_${org.id}`)?.value === "1";
 
   return (
     <div className="page">
@@ -323,7 +324,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         )}
       </div>
 
-      {showSetup && <SetupCard steps={setupSteps} />}
+      {showSetup && <SetupCard steps={setupSteps} compact={setupHidden} />}
 
       {hasAccounts && <AccountsRow accounts={accounts!} canAdd={org.role === "admin"} />}
 
