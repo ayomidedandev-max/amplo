@@ -4696,3 +4696,17 @@ dialog.confirm-dialog::backdrop {
   width: 15px;
   height: 15px;
 }
+
+/* Needs attention: one block per post, with its own actions */
+.attention-item {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.attention-item p {
+  margin: 0;
+}
+.attention-error {
+  color: var(--bad);
+}

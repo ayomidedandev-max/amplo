@@ -222,28 +222,44 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 
   const attention = (where: "side" | "mobile-only") =>
     failed && failed.length > 0 ? (
-      <section className={`card attention stack-sm ${where}`}>
-        <h2>Needs attention</h2>
+      <section className={`card attention stack ${where}`}>
+        <div className="stack-sm" style={{ gap: 2 }}>
+          <h2>Needs attention</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {failed.length === 1 ? "A post didn't go out." : `${failed.length} posts didn't go out.`} Try again, or
+            dismiss it once it&apos;s sorted.
+          </p>
+        </div>
         {(failed as unknown as Post[]).map((p) => {
-          const err = p.post_variants.find((v) => v.status === "failed")?.error;
+          // Older messages were saved under the app's old name.
+          const err = p.post_variants.find((v) => v.status === "failed")?.error?.replace(/\bStack(?='s|\b)/g, APP_NAME);
+          const allFailed = p.status === "failed";
           return (
-            <div key={p.id} className="stack-sm" style={{ gap: 4 }}>
+            <div key={p.id} className="attention-item">
               <b className="small">
                 {STATUS_LABEL[p.status]} · {formatInZone(p.scheduled_at ?? p.created_at, org.timezone)}
               </b>
               <p className="small muted caption">{p.caption || "No caption"}</p>
-              {err && (
-                <p className="small" style={{ color: "var(--bad)" }}>
-                  {err}
-                </p>
-              )}
+              {err && <p className="small attention-error">{err}</p>}
+              <div className="item-actions">
+                {allFailed && (
+                  <form action={postAgain}>
+                    <input type="hidden" name="post_id" value={p.id} />
+                    <button type="submit" className="secondary small">
+                      Try again <RotateCcw aria-hidden="true" />
+                    </button>
+                  </form>
+                )}
+                <form action={archivePost}>
+                  <input type="hidden" name="post_id" value={p.id} />
+                  <button type="submit" className="ghost small">
+                    Dismiss
+                  </button>
+                </form>
+              </div>
             </div>
           );
         })}
-        <Link href="/compose" className="button small secondary" style={{ justifySelf: "start" }}>
-          <RotateCcw aria-hidden="true" />
-          Write it again
-        </Link>
       </section>
     ) : null;
 
