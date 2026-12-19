@@ -1,4 +1,5 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, KeyRound } from "lucide-react";
+import { passwordLoginOn } from "@/lib/config";
 import Link from "next/link";
 import { PhotoPicker } from "@/components/photo-picker";
 import { chosenName, jobTitle, userPhoto } from "@/lib/names";
@@ -22,6 +23,19 @@ export default async function EditAccount() {
         <PhotoPicker initialUrl={userPhoto(user)} name={name || user.email || "?"} />
         <AccountForm name={name} role={jobTitle(user) ?? ""} email={user.email ?? ""} />
       </section>
+      {passwordLoginOn() && (
+        <section className="card stack-sm">
+          <h2>Password</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {user.user_metadata?.has_password
+              ? "You can sign in with your email and password."
+              : "You sign in with Google. Add a password to also sign in with your email."}
+          </p>
+          <Link href="/account/password" className="button secondary" style={{ justifySelf: "start" }}>
+            {user.user_metadata?.has_password ? "Change password" : "Set a password"} <KeyRound aria-hidden="true" />
+          </Link>
+        </section>
+      )}
     </div>
   );
 }

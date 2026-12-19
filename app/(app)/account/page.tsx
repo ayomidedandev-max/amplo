@@ -26,7 +26,11 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
 
       {saved && (
         <p className="notice success" role="status">
-          {saved === "workspace" ? "Workspace updated." : "Your details are saved."}
+          {saved === "workspace"
+            ? "Workspace updated."
+            : saved === "password"
+              ? "Your password is saved."
+              : "Your details are saved."}
         </p>
       )}
 

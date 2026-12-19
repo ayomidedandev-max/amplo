@@ -95,3 +95,9 @@ const REQUIRED_GROUPS: [string, string[]][] = [
 export function missingEnv(): string[] {
   return REQUIRED_GROUPS.filter(([name, alts]) => ![name, ...alts].some((k) => process.env[k])).map(([n]) => n);
 }
+
+/**
+ * Email + password sign-in replaces the emailed sign-in link once Amplo can send email to anyone
+ * (custom SMTP on amplo.ng). Until PASSWORD_LOGIN=on is set in Vercel, the old login page stays.
+ */
+export const passwordLoginOn = () => process.env.PASSWORD_LOGIN === "on";
