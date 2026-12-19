@@ -85,10 +85,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </span>
             <ChevronDown aria-hidden="true" className="switcher-icon" />
           </WorkspaceSwitcher>
-          <AlertsBell unread={unread ?? 0} />
-          <Link href="/account" className="me-mini" aria-label="Your account">
-            <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
-          </Link>
+          <div className="top-actions">
+            <AlertsBell unread={unread ?? 0} />
+            <Link href="/account" className="me-mini" aria-label="Your account">
+              <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
+            </Link>
+          </div>
         </header>
         {children}
       </div>

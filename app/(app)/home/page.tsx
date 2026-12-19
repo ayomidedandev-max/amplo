@@ -3,7 +3,6 @@ import { Shape, EmptyState } from "@/components/shapes";
 import { accountLabel } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { SetupCard, type SetupStep } from "./setup-card";
 import {
   Archive,
@@ -260,7 +259,6 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       label: "Add your name and photo",
       done: !!chosenName(user),
       href: "/account/edit",
-      hint: "So your team knows who's posting",
     },
     ...(isAdmin
       ? [
@@ -268,25 +266,21 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             label: "Add a workspace icon",
             done: !!org.logo_url,
             href: "/account/workspace",
-            hint: "Your organization's logo",
           },
           {
             label: "Connect an account",
             done: hasAccounts,
             href: "/onboarding/connect",
-            hint: "Instagram, LinkedIn or TikTok",
           },
           {
             label: "Invite your team",
             done: (memberCount ?? 0) > 1 || (inviteCount ?? 0) > 0,
             href: "/settings#team",
-            hint: "Bring in the people who post with you",
           },
         ]
       : []),
   ];
   const showSetup = setupSteps.some((s) => !s.done);
-  const setupHidden = (await cookies()).get(`setup_hidden_${org.id}`)?.value === "1";
 
   return (
     <div className="page">
@@ -324,7 +318,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         )}
       </div>
 
-      {showSetup && <SetupCard steps={setupSteps} compact={setupHidden} />}
+      {showSetup && <SetupCard steps={setupSteps} />}
 
       {hasAccounts && <AccountsRow accounts={accounts!} canAdd={org.role === "admin"} />}
 

@@ -4086,35 +4086,7 @@ button.password-toggle svg {
   height: 26px;
 }
 
-/* Home: "Finish setting up" checklist */
-.setup-card {
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  gap: 12px;
-}
-.setup-card > :not(.deco) {
-  position: relative;
-  z-index: 1;
-}
-.setup-sparkle {
-  width: 26px;
-  right: 120px;
-  top: 14px;
-}
-.setup-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.setup-head form {
-  margin: 0;
-}
-.setup-head .ghost {
-  color: var(--muted);
-  white-space: nowrap;
-}
+/* Home: "Finish setting up" bar */
 .setup-progress {
   height: 8px;
   border-radius: 99px;
@@ -4127,65 +4099,6 @@ button.password-toggle svg {
   border-radius: 99px;
   background: linear-gradient(90deg, var(--accent), #c952b8);
   transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.setup-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.setup-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 6px 8px;
-  border-radius: 12px;
-  color: var(--text);
-  text-decoration: none;
-}
-a.setup-row:hover {
-  background: var(--field);
-}
-.setup-check {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 50%;
-  border: 2px dashed var(--border-strong);
-  display: grid;
-  place-items: center;
-}
-.setup-check.done {
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-text);
-}
-.setup-check svg {
-  width: 15px;
-  height: 15px;
-}
-.setup-text {
-  display: grid;
-  gap: 1px;
-  flex: 1;
-  min-width: 0;
-}
-.setup-label {
-  font-weight: 600;
-}
-li.done .setup-label {
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: var(--border-strong);
-  font-weight: 500;
-}
-.setup-go {
-  width: 18px;
-  height: 18px;
-  color: var(--accent);
-  flex: none;
 }
 
 /* Hidden setup card: a slim bar that goes straight to the next step */
@@ -4238,4 +4151,13 @@ li.done .setup-label {
 .setup-bar-go svg {
   width: 18px;
   height: 18px;
+}
+
+/* Phones: the bell and your picture sit together on the right */
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
 }
