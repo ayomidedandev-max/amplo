@@ -298,7 +298,8 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       )}
       {params.deleted && (
         <p className="notice success" role="status">
-          The workspace was deleted. You&apos;re now in {org.name}.
+          {typeof params.deleted === "string" ? params.deleted : "The workspace"} was deleted. You&apos;re now in{" "}
+          {org.name}.
         </p>
       )}
       {params.welcome && (
@@ -441,9 +442,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           {formatPill(p)}
                           <span className="platform-list">
                             {platforms(p).map((pl) => (
-                              <span key={pl} className="platform-chip">
-                                <PlatformBadge platform={pl} size={16} />
-                                {PLATFORM_NAME[pl] ?? pl}
+                              <span key={pl} className="platform-chip" title={PLATFORM_NAME[pl] ?? pl}>
+                                <PlatformBadge platform={pl} size={18} />
+                                <span className="sr-only">{PLATFORM_NAME[pl] ?? pl}</span>
                               </span>
                             ))}
                           </span>

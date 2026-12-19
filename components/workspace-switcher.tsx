@@ -157,7 +157,7 @@ export function WorkspaceSwitcher({
                 </li>
               </ul>
               <Link href="/account" className="button secondary ws-footer">
-                <Settings2 aria-hidden="true" /> Account &amp; workspaces
+                <Settings2 aria-hidden="true" /> Manage workspaces
               </Link>
             </div>
           </div>,

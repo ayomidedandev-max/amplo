@@ -46,7 +46,7 @@ export function AccountForm({ name, role, email }: { name: string; role: string;
         <button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </button>
-        <Link href="/account" className="button secondary">
+        <Link href="/home" className="button secondary">
           Cancel
         </Link>
       </div>

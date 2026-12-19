@@ -1,10 +1,12 @@
+import { cookies } from "next/headers";
+import { AccountMenu } from "@/components/account-menu";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { FoldAnimator } from "@/components/fold-animator";
 import { UserAvatar } from "@/components/user-avatar";
 import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { ChevronDown, ChevronsUpDown, Plus } from "lucide-react";
-import { displayName, userPhoto } from "@/lib/names";
+import { displayName, userPhoto, chosenName } from "@/lib/names";
 import { WorkspaceIcon } from "@/components/workspace-icon";
 import { SidebarNav, TabBar, AlertsBell } from "@/components/nav";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +14,16 @@ import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { user, org } = await requireWorkspace();
+  const themeCookie = (await cookies()).get("theme")?.value;
+  const menu = {
+    name: chosenName(user) ?? "",
+    email: user.email ?? "",
+    photo: userPhoto(user),
+    role: org.role === "admin" ? "Admin" : "Editor",
+    orgName: org.name,
+    isAdmin: org.role === "admin",
+    theme: (themeCookie === "light" || themeCookie === "dark" ? themeCookie : "auto") as "auto" | "light" | "dark",
+  };
   const workspaces = (await listWorkspaces(user.id)).map((w) => ({
     id: w.id,
     name: w.name,
@@ -51,7 +63,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </Link>
         <SidebarNav unread={unread ?? 0} />
         <div className="sidebar-foot">
-          <Link href="/account" className="me" style={{ color: "inherit", textDecoration: "none" }}>
+          <AccountMenu className="me" {...menu}>
             <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
             <span style={{ minWidth: 0 }}>
               <span className="me-email" style={{ display: "block" }}>
@@ -59,7 +71,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               </span>
               <span className="small muted">{org.role === "admin" ? "Admin" : "Editor"}</span>
             </span>
-          </Link>
+          </AccountMenu>
         </div>
       </aside>
 
@@ -87,9 +99,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </WorkspaceSwitcher>
           <div className="top-actions">
             <AlertsBell unread={unread ?? 0} />
-            <Link href="/account" className="me-mini" aria-label="Your account">
+            <AccountMenu className="me-mini" {...menu}>
               <UserAvatar name={displayName(user)} photo={userPhoto(user)} />
-            </Link>
+            </AccountMenu>
           </div>
         </header>
         {children}

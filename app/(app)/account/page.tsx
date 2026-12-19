@@ -1,61 +1,46 @@
-import { orgKindLabel } from "@/lib/org-kinds";
-import { ArrowRightLeft, LogOut, Pencil, Plus, Settings } from "lucide-react";
+import { ArrowRightLeft, Pencil, Plus, Settings } from "lucide-react";
 import Link from "next/link";
-import { chosenName, jobTitle, userPhoto } from "@/lib/names";
-import { UserAvatar } from "@/components/user-avatar";
+import { DeleteWorkspaceButton } from "@/components/delete-workspace-button";
 import { WorkspaceIcon } from "@/components/workspace-icon";
-import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
+import { orgKindLabel } from "@/lib/org-kinds";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
+import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
 
-export const metadata = { title: "Account & workspaces" };
+export const metadata = { title: "Workspaces" };
 
-export default async function Account({ searchParams }: PageProps<"/account">) {
-  const savedParam = (await searchParams).saved;
-  const saved = typeof savedParam === "string" ? savedParam : null;
+/** Your workspaces: the one you're in, the others to switch to, create or delete. (Profile lives in the account menu.) */
+export default async function Workspaces({ searchParams }: PageProps<"/account">) {
+  const params = await searchParams;
+  const saved = typeof params.saved === "string" ? params.saved : null;
+  const deleted = typeof params.deleted === "string" ? params.deleted : null;
   const { user, org } = await requireWorkspace();
   const workspaces = await listWorkspaces(user.id);
   const others = workspaces.filter((w) => w.id !== org.id);
-  const name = chosenName(user);
-  const viaGoogle = (user.app_metadata?.providers as string[] | undefined)?.includes("google");
 
   return (
     <div className="page" style={{ maxWidth: 720 }}>
       <header className="page-head">
-        <h1>Account &amp; workspaces</h1>
+        <div className="stack-sm" style={{ gap: 4 }}>
+          <h1>Workspaces</h1>
+          <p className="muted">Switch between your organizations, start a new one, or tidy up old ones.</p>
+        </div>
       </header>
 
-      {saved && (
+      {saved === "workspace" && (
         <p className="notice success" role="status">
-          {saved === "workspace"
-            ? "Workspace updated."
-            : saved === "password"
-              ? "Your password is saved."
-              : "Your details are saved."}
+          Workspace updated.
         </p>
       )}
-
-      <section className="card stack">
-        <h2>Your account</h2>
-        <div className="profile-row">
-          <UserAvatar name={name || user.email || "?"} photo={userPhoto(user)} size={64} className="profile-photo" />
-          <span className="profile-text">
-            <b>{name ?? "Add your name"}</b>
-            {jobTitle(user) && <span className="small muted">{jobTitle(user)}</span>}
-            <span className="small muted profile-email">{user.email}</span>
-            <span className="small muted">{viaGoogle ? "Signs in with Google" : "Signs in with an email link"}</span>
-          </span>
-        </div>
-        <div className="card-actions">
-          <Link href="/account/edit" className="button secondary">
-            Edit account details <Pencil aria-hidden="true" />
-          </Link>
-          <form action="/auth/signout" method="post">
-            <button className="ghost" type="submit">
-              Sign out <LogOut aria-hidden="true" />
-            </button>
-          </form>
-        </div>
-      </section>
+      {deleted && (
+        <p className="notice success" role="status">
+          {deleted} was deleted.
+        </p>
+      )}
+      {params.error === "delete" && (
+        <p className="notice error" role="alert">
+          That workspace couldn&apos;t be deleted. Only its admins can delete it.
+        </p>
+      )}
 
       <section className="card stack">
         <h2>Current workspace</h2>
@@ -91,7 +76,7 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
       </section>
 
       <section className="card stack-sm">
-        <h2>Switch workspace</h2>
+        <h2>Other workspaces</h2>
         {others.length > 0 ? (
           <ul className="ws-list">
             {others.map((w) => (
@@ -101,12 +86,15 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
                   <b style={{ overflowWrap: "anywhere" }}>{w.name}</b>
                   <span className="small muted">{w.role === "admin" ? "Admin" : "Editor"}</span>
                 </span>
-                <form action={switchWorkspace}>
-                  <input type="hidden" name="org_id" value={w.id} />
-                  <button type="submit" className="secondary small">
-                    Switch <ArrowRightLeft aria-hidden="true" />
-                  </button>
-                </form>
+                <span className="ws-actions">
+                  <form action={switchWorkspace}>
+                    <input type="hidden" name="org_id" value={w.id} />
+                    <button type="submit" className="secondary small">
+                      Switch <ArrowRightLeft aria-hidden="true" />
+                    </button>
+                  </form>
+                  {w.role === "admin" && <DeleteWorkspaceButton orgId={w.id} name={w.name} current={false} />}
+                </span>
               </li>
             ))}
           </ul>

@@ -306,16 +306,6 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           </div>
         )}
       </section>
-
-      <section className="card stack-sm">
-        <h2>Your account</h2>
-        <p className="muted small">
-          Signed in as {user.email}. Switch workspaces, create a new one or sign out from Account &amp; workspaces.
-        </p>
-        <Link href="/account" className="button secondary small" style={{ justifySelf: "start" }}>
-          Account &amp; workspaces
-        </Link>
-      </section>
     </div>
   );
 }

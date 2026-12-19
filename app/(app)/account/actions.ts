@@ -23,5 +23,5 @@ export async function saveAccount(_prev: AccountState, formData: FormData): Prom
   const { error } = await supabase.auth.updateUser({ data: { display_name: name, job_title: role || null } });
   if (error) return { status: "error", message: error.message };
   revalidatePath("/", "layout");
-  redirect("/account?saved=account");
+  redirect("/account/edit?saved=1");
 }

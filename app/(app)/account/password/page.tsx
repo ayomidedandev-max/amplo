@@ -11,7 +11,7 @@ export default async function AccountPassword() {
   return (
     <div className="page" style={{ maxWidth: 560 }}>
       <Link href="/account/edit" className="back-link">
-        <ArrowLeft aria-hidden="true" /> Edit account details
+        <ArrowLeft aria-hidden="true" /> Profile
       </Link>
       <header className="page-head">
         <div className="stack-sm" style={{ gap: 4 }}>

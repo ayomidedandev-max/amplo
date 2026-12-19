@@ -116,5 +116,5 @@ export async function setNewPassword(_prev: AuthState, formData: FormData): Prom
       return { status: "error", message: "Pick a password you haven't used here before." };
     return { status: "error", message: friendly(error.message) };
   }
-  redirect(String(formData.get("done") || "") === "account" ? "/account?saved=password" : "/home?password=set");
+  redirect(String(formData.get("done") || "") === "account" ? "/account/edit?saved=password" : "/home?password=set");
 }

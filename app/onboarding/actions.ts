@@ -149,8 +149,6 @@ export async function finishOnboarding() {
   redirect("/home?welcome=1");
 }
 
-export type DeleteState = { status: "idle" } | { status: "error"; message: string };
-
 /** Removes every file in one storage folder (best effort, in pages of 100). */
 async function emptyFolder(prefix: string) {
   const storage = createAdminClient().storage.from("media");
@@ -166,28 +164,34 @@ async function emptyFolder(prefix: string) {
  * Admins only: permanently deletes the current workspace. The database removes its posts, accounts,
  * events, team and invites with it; we also clear its files. Can't be undone.
  */
-export async function deleteWorkspace(_prev: DeleteState, formData: FormData): Promise<DeleteState> {
-  const { user, org } = await requireAdmin();
-  const typed = String(formData.get("confirm_name") || "").trim();
-  if (typed !== org.name.trim()) return { status: "error", message: `Type “${org.name}” exactly to confirm.` };
+export async function deleteWorkspace(formData: FormData) {
+  const user = await requireUser();
+  const orgId = String(formData.get("org_id") || "");
+  // Only an admin of that workspace may delete it.
+  const mine = await listWorkspaces(user.id);
+  const target = mine.find((w) => w.id === orgId);
+  if (!target || target.role !== "admin") redirect("/account?error=delete");
+  const current = await getOrganization(user.id);
 
   const admin = createAdminClient();
-  const { error } = await admin.from("organizations").delete().eq("id", org.id);
-  if (error) return { status: "error", message: `Couldn't delete the workspace: ${error.message}` };
+  const { error } = await admin.from("organizations").delete().eq("id", target.id);
+  if (error) redirect("/account?error=delete");
 
   // Files are cleaned up after the data is gone; a leftover file is harmless.
   await Promise.allSettled([
-    admin.storage.from("media").remove([`logos/${org.id}.jpg`]),
-    emptyFolder(org.id),
-    emptyFolder(`originals/${org.id}`),
-    emptyFolder(`videos/${org.id}`),
+    admin.storage.from("media").remove([`logos/${target.id}.jpg`]),
+    emptyFolder(target.id),
+    emptyFolder(`originals/${target.id}`),
+    emptyFolder(`videos/${target.id}`),
   ]);
 
-  const remaining = await listWorkspaces(user.id);
   revalidatePath("/", "layout");
+  const deletedName = encodeURIComponent(target.name);
+  if (current?.id !== target.id) redirect(`/account?deleted=${deletedName}`);
+  const remaining = await listWorkspaces(user.id);
   if (remaining.length > 0) {
     await setActiveWorkspace(remaining[0].id);
-    redirect("/home?deleted=1");
+    redirect(`/home?deleted=${deletedName}`);
   }
   redirect("/onboarding/details");
 }

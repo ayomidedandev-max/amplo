@@ -6,19 +6,25 @@ import { chosenName, jobTitle, userPhoto } from "@/lib/names";
 import { requireWorkspace } from "@/lib/workspace";
 import { AccountForm } from "./account-form";
 
-export const metadata = { title: "Edit account details" };
+export const metadata = { title: "Profile" };
 
-export default async function EditAccount() {
+export default async function EditAccount({ searchParams }: PageProps<"/account/edit">) {
+  const saved = (await searchParams).saved;
   const { user } = await requireWorkspace();
   const name = chosenName(user) ?? "";
   return (
     <div className="page" style={{ maxWidth: 560 }}>
-      <Link href="/account" className="back-link">
-        <ArrowLeft aria-hidden="true" /> Account &amp; workspaces
+      <Link href="/home" className="back-link">
+        <ArrowLeft aria-hidden="true" /> Home
       </Link>
       <header className="page-head">
-        <h1>Edit account details</h1>
+        <h1>Profile</h1>
       </header>
+      {saved && (
+        <p className="notice success" role="status">
+          {saved === "password" ? "Your password is saved." : "Your details are saved."}
+        </p>
+      )}
       <section className="card stack">
         <PhotoPicker initialUrl={userPhoto(user)} name={name || user.email || "?"} />
         <AccountForm name={name} role={jobTitle(user) ?? ""} email={user.email ?? ""} />

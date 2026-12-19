@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { LogoPicker } from "@/app/onboarding/icon/logo-picker";
 import { DetailsForm } from "@/app/onboarding/details/details-form";
 import { requireWorkspace } from "@/lib/workspace";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { DeleteWorkspace } from "./delete-workspace";
+import { DeleteWorkspaceButton } from "@/components/delete-workspace-button";
 
 export const metadata = { title: "Edit workspace" };
 
@@ -13,15 +12,11 @@ export const metadata = { title: "Edit workspace" };
 export default async function EditWorkspace({ searchParams }: PageProps<"/account/workspace">) {
   const { org } = await requireWorkspace();
   if (org.role !== "admin") redirect("/settings");
-  const { count } = await createAdminClient()
-    .from("memberships")
-    .select("user_id", { count: "exact", head: true })
-    .eq("organization_id", org.id);
   const back = (await searchParams).from === "settings" ? "/settings" : "/account";
   return (
     <div className="page" style={{ maxWidth: 560 }}>
       <Link href={back} className="back-link">
-        <ArrowLeft aria-hidden="true" /> {back === "/settings" ? "Settings" : "Account & workspaces"}
+        <ArrowLeft aria-hidden="true" /> {back === "/settings" ? "Settings" : "Workspaces"}
       </Link>
       <header className="page-head">
         <div className="stack-sm" style={{ gap: 4 }}>
@@ -44,7 +39,15 @@ export default async function EditWorkspace({ searchParams }: PageProps<"/accoun
           }}
         />
       </section>
-      <DeleteWorkspace name={org.name} memberCount={count ?? 1} />
+      <section className="card stack-sm danger-zone">
+        <h2>Delete workspace</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          Permanently removes {org.name} and everything in it.
+        </p>
+        <div>
+          <DeleteWorkspaceButton orgId={org.id} name={org.name} current big />
+        </div>
+      </section>
     </div>
   );
 }
