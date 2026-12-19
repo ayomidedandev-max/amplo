@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { confirmVideo, deleteOriginal, downloadOriginal, storePublicJpeg } from "@/lib/media";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,30 +74,54 @@ export async function saveToLibrary(
   return { ok: true, saved };
 }
 
-/** Removes Library items that no post uses. Files still used by a post are never deleted. */
-export async function removeFromLibrary(storagePaths: string[]): Promise<{ removed: number; kept: number }> {
+/**
+ * Deletes the picked Library items. Ones no post uses are removed for good (file and all).
+ * Ones a post still uses only leave the Library: the post keeps its photo or video.
+ */
+export async function deleteFromLibrary(formData: FormData) {
   const { org } = await requireWorkspace();
   const admin = createAdminClient();
-  const paths = storagePaths.slice(0, 100);
-  const { data: rows } = await admin
-    .from("media")
-    .select("id, storage_path, post_id, posts(deleted_at)")
-    .eq("organization_id", org.id)
-    .in("storage_path", paths);
-  const inUse = new Set(
-    (rows ?? [])
-      .filter((r) => r.post_id && !(r.posts as { deleted_at?: string | null } | null)?.deleted_at)
-      .map((r) => r.storage_path as string),
-  );
-  const free = paths.filter((p) => !inUse.has(p) && (rows ?? []).some((r) => r.storage_path === p));
-  if (free.length) {
-    await admin.from("media").delete().eq("organization_id", org.id).is("post_id", null).in("storage_path", free);
-    // Delete the file only once nothing else (e.g. a post in Recently deleted) points at it.
-    const { data: still } = await admin.from("media").select("storage_path").in("storage_path", free);
-    const keep = new Set((still ?? []).map((r) => r.storage_path as string));
-    const files = free.filter((p) => !keep.has(p));
-    if (files.length) await admin.storage.from("media").remove(files);
+  const paths = formData.getAll("path").map(String).filter(Boolean).slice(0, 200);
+  const show = String(formData.get("show") || "");
+  if (paths.length) {
+    const { data: rows } = await admin
+      .from("media")
+      .select("id, storage_path, post_id, posts(deleted_at)")
+      .eq("organization_id", org.id)
+      .in("storage_path", paths);
+    const inUse = new Set(
+      (rows ?? [])
+        .filter((r) => r.post_id && !(r.posts as { deleted_at?: string | null } | null)?.deleted_at)
+        .map((r) => r.storage_path as string),
+    );
+    const ours = paths.filter((p) => (rows ?? []).some((r) => r.storage_path === p));
+    const free = ours.filter((p) => !inUse.has(p));
+    const used = ours.filter((p) => inUse.has(p));
+    if (used.length)
+      await admin
+        .from("media")
+        .update({ hidden_from_library: true })
+        .eq("organization_id", org.id)
+        .in("storage_path", used);
+    if (free.length) {
+      await admin.from("media").delete().eq("organization_id", org.id).is("post_id", null).in("storage_path", free);
+      // Delete the file only once nothing else (e.g. a post in Recently deleted) points at it.
+      const { data: still } = await admin.from("media").select("storage_path").in("storage_path", free);
+      const keep = new Set((still ?? []).map((r) => r.storage_path as string));
+      const files = free.filter((p) => !keep.has(p));
+      if (files.length) await admin.storage.from("media").remove(files);
+      // Anything left (only used by a deleted post) just leaves the Library.
+      if (keep.size)
+        await admin
+          .from("media")
+          .update({ hidden_from_library: true })
+          .eq("organization_id", org.id)
+          .in("storage_path", [...keep]);
+    }
+    revalidatePath("/library");
+    const q = new URLSearchParams({ deleted: String(ours.length) });
+    if (show === "photos" || show === "videos") q.set("show", show);
+    redirect(`/library?${q.toString()}`);
   }
-  revalidatePath("/library");
-  return { removed: free.length, kept: paths.length - free.length };
+  redirect("/library");
 }

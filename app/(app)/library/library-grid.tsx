@@ -3,11 +3,12 @@
 import { Check, Images, Play, Plus, Trash2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/shapes";
 import { putWithProgress } from "@/lib/client/upload";
 import { startUpload } from "../compose/actions";
-import { removeFromLibrary, saveToLibrary, type LibraryUpload } from "./actions";
+import { deleteFromLibrary, saveToLibrary, type LibraryUpload } from "./actions";
 
 export type LibraryItem = {
   id: string;
@@ -41,34 +42,95 @@ function videoMeta(file: File): Promise<{ width: number; height: number; duratio
   });
 }
 
-export function LibraryGrid({ items, filter }: { items: LibraryItem[]; filter: "all" | "photos" | "videos" }) {
+type Filter = "all" | "photos" | "videos";
+
+/** All / Photos / Videos: a pill that slides (with a little bounce) to the one you pick. */
+function FilterTabs({ value, onChange, total }: { value: Filter; onChange: (f: Filter) => void; total: number }) {
+  const tabs: { key: Filter; label: string }[] = [
+    { key: "all", label: `All ${total}` },
+    { key: "photos", label: "Photos" },
+    { key: "videos", label: "Videos" },
+  ];
+  const wrap = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current?.querySelector<HTMLButtonElement>(`[data-key="${value}"]`);
+    if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth });
+  }, [value, total]);
+  return (
+    <div className="pill-tabs" role="tablist" aria-label="Show" ref={wrap}>
+      {pill && (
+        <span
+          className="pill-tabs-indicator"
+          aria-hidden="true"
+          style={{ transform: `translateX(${pill.x}px)`, width: pill.w }}
+        />
+      )}
+      {tabs.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          role="tab"
+          data-key={t.key}
+          aria-selected={value === t.key}
+          className={value === t.key ? "on" : ""}
+          onClick={() => onChange(t.key)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function LibraryGrid({
+  items,
+  filter: initialFilter,
+  deleted = 0,
+}: {
+  items: LibraryItem[];
+  filter: Filter;
+  deleted?: number;
+}) {
   const router = useRouter();
+  const [filter, setFilter] = useState<Filter>(initialFilter);
+  const changeFilter = (f: Filter) => {
+    setFilter(f);
+    // Keep the address in step without reloading the page.
+    window.history.replaceState(null, "", f === "all" ? "/library" : `/library?show=${f}`);
+  };
   const input = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ tone: "info" | "error" | "success"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "info" | "error" | "success"; text: string } | null>(
+    deleted
+      ? { tone: "success", text: `Deleted ${deleted} ${deleted === 1 ? "item" : "items"} from the Library.` }
+      : null,
+  );
 
   const shown = items.filter((i) =>
     filter === "photos" ? i.kind === "image" : filter === "videos" ? i.kind === "video" : true,
   );
   const picked = selected.map((id) => items.find((i) => i.id === id)).filter((x): x is LibraryItem => !!x);
-  const pickedVideo = picked.some((i) => i.kind === "video");
-  const removable = picked.filter((i) => i.uses === 0);
+  const pickedVideos = picked.filter((i) => i.kind === "video").length;
+  const pickedPhotos = picked.length - pickedVideos;
+  const usedCount = picked.filter((i) => i.uses > 0).length;
+  // A post is up to 10 photos, or one video on its own.
+  const usable =
+    picked.length > 0 &&
+    ((pickedVideos === 0 && pickedPhotos <= MAX_PHOTOS) || (pickedVideos === 1 && pickedPhotos === 0));
+  const useHint =
+    pickedVideos > 0 && picked.length > 1
+      ? "Posts take one video on its own"
+      : pickedPhotos > MAX_PHOTOS
+        ? `Posts take up to ${MAX_PHOTOS} photos`
+        : "";
 
-  // A post is either up to 10 photos or one video, so selection follows the same rule.
   const toggle = (it: LibraryItem) => {
     setMessage(null);
-    setSelected((cur) => {
-      if (cur.includes(it.id)) return cur.filter((x) => x !== it.id);
-      if (it.kind === "video") return [it.id];
-      const photos = cur.filter((x) => items.find((i) => i.id === x)?.kind === "image");
-      if (photos.length >= MAX_PHOTOS) {
-        setMessage({ tone: "info", text: `A post can have up to ${MAX_PHOTOS} photos.` });
-        return cur;
-      }
-      return [...photos, it.id];
-    });
+    setSelected((cur) => (cur.includes(it.id) ? cur.filter((x) => x !== it.id) : [...cur, it.id]));
   };
+  const allShownPicked = shown.length > 0 && shown.every((i) => selected.includes(i.id));
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -103,45 +165,10 @@ export function LibraryGrid({ items, filter }: { items: LibraryItem[]; filter: "
     }
   };
 
-  const remove = async () => {
-    if (!removable.length) return;
-    const ok = window.confirm(
-      `Delete ${removable.length} ${removable.length === 1 ? "item" : "items"} from the Library for good? This can't be undone.`,
-    );
-    if (!ok) return;
-    setBusy("Deleting…");
-    const res = await removeFromLibrary(removable.map((i) => i.path));
-    setBusy(null);
-    setSelected((cur) => cur.filter((id) => !removable.some((r) => r.id === id)));
-    setMessage({
-      tone: "success",
-      text: `Deleted ${res.removed} ${res.removed === 1 ? "item" : "items"}.${res.kept ? ` ${res.kept} kept because a post still uses them.` : ""}`,
-    });
-    router.refresh();
-  };
-
-  const tabs: { key: typeof filter; label: string }[] = [
-    { key: "all", label: `All ${items.length}` },
-    { key: "photos", label: "Photos" },
-    { key: "videos", label: "Videos" },
-  ];
-
   return (
     <>
       <div className="library-bar">
-        <nav className="segmented library-tabs" aria-label="Show">
-          {tabs.map((t) => (
-            <Link
-              key={t.key}
-              href={t.key === "all" ? "/library" : `/library?show=${t.key}`}
-              className={filter === t.key ? "on" : ""}
-              aria-current={filter === t.key ? "page" : undefined}
-              scroll={false}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
+        <FilterTabs value={filter} onChange={changeFilter} total={items.length} />
         <label className={`button secondary${busy ? " disabled" : ""}`}>
           <Upload aria-hidden="true" /> Upload
           <input
@@ -223,22 +250,57 @@ export function LibraryGrid({ items, filter }: { items: LibraryItem[]; filter: "
             <X aria-hidden="true" />
           </button>
           <span className="library-count">
-            {picked.length} {pickedVideo ? "video" : picked.length === 1 ? "photo" : "photos"}
+            {picked.length}
+            <span className="library-count-word"> selected</span>
           </span>
-          {removable.length > 0 && (
-            <button type="button" className="ghost small" onClick={() => void remove()} disabled={!!busy}>
-              <Trash2 aria-hidden="true" />
-              <span className="btn-label">Delete</span>
-            </button>
+          <button
+            type="button"
+            className="ghost small library-all"
+            onClick={() =>
+              setSelected(allShownPicked ? [] : Array.from(new Set([...selected, ...shown.map((i) => i.id)])))
+            }
+          >
+            {allShownPicked ? "None" : "All"}
+          </button>
+          <ConfirmDialog
+            trigger={<Trash2 aria-hidden="true" />}
+            triggerClassName="ghost small library-delete"
+            triggerLabel={`Delete ${picked.length} selected`}
+            title={`Delete ${picked.length} ${picked.length === 1 ? "item" : "items"}?`}
+            proceedLabel="Yes, delete"
+            action={deleteFromLibrary}
+            fields={{ path: picked.map((i) => i.path), show: filter }}
+          >
+            {usedCount === 0 ? (
+              <p>
+                {picked.length === 1 ? "It will be" : "They will be"} removed from your Library for good. This
+                can&apos;t be undone.
+              </p>
+            ) : (
+              <>
+                <p>
+                  {picked.length - usedCount > 0 &&
+                    `${picked.length - usedCount} ${picked.length - usedCount === 1 ? "is" : "are"} removed for good. `}
+                  {usedCount === 1
+                    ? "1 is still in a post, so it leaves the Library but stays in that post."
+                    : `${usedCount} are still in posts, so they leave the Library but stay in those posts.`}
+                </p>
+                <p className="small muted">Scheduled posts still go out with their photos and videos.</p>
+              </>
+            )}
+          </ConfirmDialog>
+          {usable ? (
+            <Link href={`/compose?media=${selected.join(",")}`} className="button">
+              <Plus aria-hidden="true" /> Use in a post
+            </Link>
+          ) : (
+            <span className="library-hint">{useHint}</span>
           )}
-          <Link href={`/compose?media=${selected.join(",")}`} className="button">
-            <Plus aria-hidden="true" /> Use in a post
-          </Link>
         </div>
       )}
       <p className="small muted library-tip">
-        <Images aria-hidden="true" /> Tap photos to pick them (up to {MAX_PHOTOS}), or one video, then &ldquo;Use in a
-        post&rdquo;. Items a post still uses can&apos;t be deleted here.
+        <Images aria-hidden="true" /> Tap to select. Use up to {MAX_PHOTOS} photos, or one video, in a post, or delete
+        as many as you like.
       </p>
     </>
   );

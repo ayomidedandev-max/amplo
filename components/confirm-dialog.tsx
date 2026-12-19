@@ -34,7 +34,7 @@ export function ConfirmDialog({
   children: ReactNode;
   proceedLabel?: string;
   action: (formData: FormData) => void | Promise<void>;
-  fields: Record<string, string>;
+  fields: Record<string, string | string[]>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -61,9 +61,11 @@ export function ConfirmDialog({
       >
         {open && (
           <form action={action} className="confirm-body">
-            {Object.entries(fields).map(([k, v]) => (
-              <input key={k} type="hidden" name={k} value={v} />
-            ))}
+            {Object.entries(fields).flatMap(([k, v]) =>
+              (Array.isArray(v) ? v : [v]).map((val, i) => (
+                <input key={`${k}-${i}`} type="hidden" name={k} value={val} />
+              )),
+            )}
             <span className="confirm-icon" aria-hidden="true">
               <AlertTriangle />
             </span>

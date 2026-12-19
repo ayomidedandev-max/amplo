@@ -14,6 +14,7 @@ type Row = {
   duration_seconds: number | null;
   created_at: string;
   post_id: string | null;
+  hidden_from_library: boolean | null;
   posts: { deleted_at: string | null } | null;
 };
 
@@ -32,7 +33,11 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
 
   // One tile per file, however many posts use it. Posts in Recently deleted don't count.
   const byFile = new Map<string, LibraryItem>();
+  const hidden = new Set(
+    ((data ?? []) as unknown as Row[]).filter((r) => r.hidden_from_library).map((r) => r.storage_path),
+  );
   for (const r of (data ?? []) as unknown as Row[]) {
+    if (hidden.has(r.storage_path)) continue;
     const deleted = !!r.post_id && !!r.posts?.deleted_at;
     let item = byFile.get(r.storage_path);
     if (!item) {
@@ -62,7 +67,11 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
           <p className="muted">Every photo and video in {org.name}, ready to use again.</p>
         </div>
       </header>
-      <LibraryGrid items={items} filter={filter} />
+      <LibraryGrid
+        items={items}
+        filter={filter}
+        deleted={typeof params.deleted === "string" ? Number(params.deleted) || 0 : 0}
+      />
     </div>
   );
 }
