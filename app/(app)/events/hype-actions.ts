@@ -6,6 +6,7 @@ import { AI_DAILY_LIMIT, aiUsedToday, askClaude, recordAiUse } from "@/lib/ai";
 import { HYPE_SYSTEM, hypePrompt, parseHype } from "@/lib/hype";
 import { orgKindLabel } from "@/lib/org-kinds";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readDetails } from "@/lib/event-details";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -46,19 +47,19 @@ async function eventAccounts(admin: ReturnType<typeof createAdminClient>, orgId:
   return chosen.length ? chosen : live;
 }
 
-/** Asks Claude to plan the event's content and saves the ideas (keeping any already added to the calendar). */
-export async function generateHypePlan(formData: FormData) {
-  const eventId = String(formData.get("event_id") || "");
-  if (!process.env.ANTHROPIC_API_KEY) back(eventId, "Campaign Studio+ is coming soon.");
+/**
+ * Asks Claude to plan the event's content and saves the ideas (keeping any already added to the calendar).
+ * Returns a message for the event page.
+ */
+async function planEvent(eventId: string, preferences: string | null) {
   const { user, org, admin, event } = await loadEvent(eventId);
-
   if ((await aiUsedToday(org.id)) + PLAN_UNITS > AI_DAILY_LIMIT)
-    back(eventId, "This workspace has used today's AI allowance. Try again tomorrow.");
+    return "This workspace has used today's AI allowance. Try again tomorrow.";
 
   const start = new Date(event.starts_at);
   const from = new Date(Date.now() + 60 * 60 * 1000);
   const until = new Date(start.getTime() + 3 * 86400000);
-  if (until < from) back(eventId, "This event has already passed, so there's nothing left to plan.");
+  if (until < from) return "This event has already passed, so there's nothing left to plan.";
 
   const accounts = await eventAccounts(admin, org.id, eventId);
   const platforms = [...new Set(accounts.map((a) => a.platform as string))];
@@ -68,7 +69,7 @@ export async function generateHypePlan(formData: FormData) {
   const res = await askClaude({
     system: HYPE_SYSTEM,
     model: process.env.AI_PLAN_MODEL || "claude-sonnet-5-5",
-    maxTokens: 8000,
+    maxTokens: 9000,
     webSearches: 3,
     timeoutMs: 110000,
     content: [
@@ -89,13 +90,14 @@ export async function generateHypePlan(formData: FormData) {
           todayLocal: formatInZone(new Date().toISOString(), org.timezone),
           platforms,
           count,
+          preferences,
         }),
       },
     ],
   });
-  if (!res.ok) back(eventId, res.message);
-  const plan = parseHype((res as { text: string }).text, { timeZone: org.timezone, from, until, platforms });
-  if (!plan) back(eventId, "The plan didn't come out right. Please try again.");
+  if (!res.ok) return res.message;
+  const plan = parseHype(res.text, { timeZone: org.timezone, from, until, platforms });
+  if (!plan) return "The plan didn't come out right. Please try again.";
 
   await admin.from("hype_items").delete().eq("event_id", eventId).eq("status", "idea");
   const { count: kept } = await admin
@@ -103,7 +105,7 @@ export async function generateHypePlan(formData: FormData) {
     .select("id", { count: "exact", head: true })
     .eq("event_id", eventId);
   await admin.from("hype_items").insert(
-    plan!.items.map((it, i) => ({
+    plan.items.map((it, i) => ({
       ...it,
       event_id: eventId,
       organization_id: org.id,
@@ -112,10 +114,50 @@ export async function generateHypePlan(formData: FormData) {
   );
   await admin
     .from("events")
-    .update({ plan_trends: plan!.trends || null, plan_generated_at: new Date().toISOString() })
+    .update({ plan_trends: plan.trends || null, plan_generated_at: new Date().toISOString() })
     .eq("id", eventId);
   await recordAiUse(org.id, user.id, PLAN_UNITS);
-  back(eventId, `Your Campaign Studio+ plan is ready: ${plan!.items.length} ideas. Add the ones you like to your calendar.`);
+  return `Your Campaign Studio+ plan is ready: ${plan.items.length} ideas. Add the ones you like to your calendar.`;
+}
+
+/** "Plan my content" / "Plan again" on an event's page. */
+export async function generateHypePlan(formData: FormData) {
+  const eventId = String(formData.get("event_id") || "");
+  if (!process.env.ANTHROPIC_API_KEY) back(eventId, "Campaign Studio+ is coming soon.");
+  back(eventId, await planEvent(eventId, null));
+}
+
+export type StudioState = { status: "idle" } | { status: "error"; message: string };
+
+/** The Campaign Studio+ pop-up on the Events page: creates the event from its details, then plans it. */
+export async function createStudioCampaign(_prev: StudioState, formData: FormData): Promise<StudioState> {
+  if (!process.env.ANTHROPIC_API_KEY) return { status: "error", message: "Campaign Studio+ is coming soon." };
+  const { user, org } = await requireWorkspace();
+  const details = readDetails(formData, org.timezone);
+  if ("error" in details) return { status: "error", message: details.error! };
+  if ((await aiUsedToday(org.id)) + PLAN_UNITS > AI_DAILY_LIMIT)
+    return { status: "error", message: "This workspace has used today's AI allowance. Try again tomorrow." };
+  const kinds = formData.getAll("kinds").map(String).filter(Boolean).slice(0, 8).join(", ");
+
+  const { data: event, error } = await createAdminClient()
+    .from("events")
+    .insert({
+      organization_id: org.id,
+      name: details.name,
+      starts_at: details.startsAt.toISOString(),
+      venue: details.venue,
+      description: details.description,
+      audience: details.audience ?? null,
+      goal: details.goal ?? null,
+      vibe: details.vibe ?? null,
+      assets: details.assets ?? null,
+      created_by: user.id,
+    })
+    .select("id")
+    .single();
+  if (error || !event) return { status: "error", message: "Couldn't save the event. Please try again." };
+  back(event.id, await planEvent(event.id, kinds || null));
+  return { status: "idle" };
 }
 
 /** Turns ideas into draft posts on the event (and calendar). Photos or videos get added when they're made. */
@@ -134,7 +176,7 @@ async function addItems(eventId: string, itemIds: string[] | "all") {
       .insert({
         organization_id: org.id,
         created_by: user.id,
-        caption: it.caption || it.idea,
+        caption: [it.caption || it.idea, (it.hashtags ?? []).join(" ")].filter(Boolean).join("\n\n"),
         status: "draft",
         scheduled_at: it.planned_for,
         event_id: eventId,

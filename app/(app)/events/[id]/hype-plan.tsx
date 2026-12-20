@@ -1,5 +1,5 @@
 import { CalendarPlus, X } from "lucide-react";
-import { FORMAT_LABEL } from "@/lib/hype";
+import { FORMAT_LABEL, postSize } from "@/lib/hype";
 import { PLATFORM_NAME } from "@/lib/platforms";
 import { formatInZone } from "@/lib/time";
 import { addAllHype, addHypeItem, dismissHypeItem } from "../hype-actions";
@@ -15,6 +15,7 @@ export type HypeRow = {
   visual: string | null;
   caption: string | null;
   purpose: string | null;
+  hashtags: string[] | null;
   status: string;
 };
 
@@ -72,6 +73,12 @@ export function HypePlan({
                   <p className="small hype-visual">
                     <b>What to make:</b> {it.visual}
                   </p>
+                )}
+                <p className="small hype-size">
+                  <b>Size:</b> {postSize(it.format, it.platform)}
+                </p>
+                {it.hashtags && it.hashtags.length > 0 && (
+                  <p className="small hype-tags-line">{it.hashtags.join(" ")}</p>
                 )}
                 {it.caption && (
                   <details className="hype-caption">

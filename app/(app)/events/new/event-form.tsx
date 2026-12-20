@@ -1,6 +1,5 @@
 "use client";
 
-import { accountHandle, accountKind } from "@/lib/platforms";
 import { ArrowRight, ImagePlus, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import { putWithProgress } from "@/lib/client/upload";
@@ -11,13 +10,7 @@ import { EventFields } from "../event-fields";
 type Flyer =
   { url: string; state: "uploading"; progress: number } | { url: string; state: "done"; path: string } | null;
 
-export function NewEventForm({
-  accounts,
-  minDate,
-}: {
-  accounts: { id: string; username: string; platform: string }[];
-  minDate: string;
-}) {
+export function NewEventForm({ minDate }: { minDate: string }) {
   const [state, action, pending] = useActionState<EventFormState, FormData>(createEvent, { status: "idle" });
   const [flyer, setFlyer] = useState<Flyer>(null);
   const [flyerError, setFlyerError] = useState<string | null>(null);
@@ -51,7 +44,7 @@ export function NewEventForm({
 
       <div className="field">
         <span>
-          Flyer <span className="hint">Shown whole, never cropped · added to every post except the recap</span>
+          Flyer <span className="hint">Optional · shown on the event page</span>
         </span>
         {flyer ? (
           <div className="flyer-preview">
@@ -83,21 +76,8 @@ export function NewEventForm({
         <input type="hidden" name="flyer" value={flyer?.state === "done" ? flyer.path : ""} />
       </div>
 
-      <fieldset className="field">
-        <legend>Post to</legend>
-        {accounts.map((a) => (
-          <label key={a.id} className="choice">
-            <input type="checkbox" name="account_ids" value={a.id} defaultChecked />
-            <span>
-              {accountHandle(a.platform, a.username)} <span className="muted small">{accountKind(a.platform)}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
       <p className="small muted">
-        We&apos;ll plan an announcement, a one-week and a three-day countdown, a day-of reminder and a recap, with
-        captions ready to edit. Nothing posts until you schedule it.
+        After you create it, add posts to the event from its page. They show up on your calendar too.
       </p>
       {state.status === "error" && (
         <p className="small danger-text" role="alert">
@@ -105,7 +85,7 @@ export function NewEventForm({
         </p>
       )}
       <button type="submit" disabled={pending || flyer?.state === "uploading"} style={{ justifySelf: "start" }}>
-        {pending ? "Planning posts…" : flyer?.state === "uploading" ? "Uploading flyer…" : "Plan the campaign"}
+        {pending ? "Creating…" : flyer?.state === "uploading" ? "Uploading flyer…" : "Create event"}
         <ArrowRight aria-hidden="true" />
       </button>
     </form>

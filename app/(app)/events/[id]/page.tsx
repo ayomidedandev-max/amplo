@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Clock, ExternalLink, Pencil, Send, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, Clock, ExternalLink, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { STEP_LABEL, type CampaignStep } from "@/lib/campaign";
@@ -56,7 +56,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   );
   const { data: hypeData } = await supabase
     .from("hype_items")
-    .select("id, planned_for, platform, format, title, idea, visual, caption, purpose, status, post_id")
+    .select("id, planned_for, platform, format, title, idea, visual, caption, purpose, hashtags, status, post_id")
     .eq("event_id", id)
     .order("planned_for");
   const hype = (hypeData ?? []) as (HypeRow & { post_id: string | null })[];
@@ -74,7 +74,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const readyDrafts = posts.filter((p) => p.status === "draft" && !note(p)).length;
   const start = localParts(event.starts_at, tz);
   const message =
-    msg === "created" ? "Campaign planned. Check the captions, then schedule the posts you're happy with." : msg;
+    msg === "created"
+      ? "Event created. Add your first post below, or let Campaign Studio+ plan them for you."
+      : msg === "draft"
+        ? "Draft saved to this event."
+        : msg;
 
   return (
     <div className="page">
@@ -114,9 +118,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
       <HypePlan eventId={event.id} items={hype} trends={event.plan_trends} enabled={aiCaptionsOn()} timeZone={tz} />
 
       <section className="card stack-sm">
-        <h2>Campaign posts</h2>
+        <div className="card-head">
+          <h2>Posts</h2>
+          <Link href={`/compose?event=${event.id}`} className="button secondary small">
+            Add a post <Plus aria-hidden="true" />
+          </Link>
+        </div>
         {posts.length === 0 ? (
-          <p className="small muted">No posts left in this campaign.</p>
+          <p className="small muted">No posts for this event yet. Add one, and it shows up on your calendar too.</p>
         ) : (
           <ol className="campaign-steps">
             {posts.map((p, i) => {

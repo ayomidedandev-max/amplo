@@ -15,6 +15,7 @@ export const maxDuration = 60;
 export default async function Compose({ searchParams }: PageProps<"/compose">) {
   const params = await searchParams;
   const editId = typeof params.edit === "string" ? params.edit : null;
+  const eventParam = typeof params.event === "string" && /^[0-9a-f-]{36}$/i.test(params.event) ? params.event : null;
   const { user, org } = await requireWorkspace();
   const supabase = await createClient();
   const [favorites, hashtags] = await Promise.all([
@@ -113,6 +114,18 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     };
   }
 
+  // From an event's "Add a post": link the new post to it (only if it's this workspace's event).
+  let eventId: string | null = null;
+  if (!initial && eventParam) {
+    const { data: ev } = await supabase
+      .from("events")
+      .select("id")
+      .eq("id", eventParam)
+      .eq("organization_id", org.id)
+      .maybeSingle();
+    eventId = ev?.id ?? null;
+  }
+
   // From the Library: "Use in a post" arrives with ?media=<id>,<id>.
   let fromLibrary: LibraryPick | undefined;
   const mediaIds =
@@ -176,6 +189,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       hashtagSets={hashtags.sets}
       frequentTags={hashtags.frequent}
       aiCaptions={aiCaptionsOn()}
+      eventId={eventId}
     />
   );
 }

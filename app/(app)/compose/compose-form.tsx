@@ -3,7 +3,7 @@
 import { PLATFORM_NAME, accountKind } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Clock, Eye, EyeOff, ImagePlus, Plus, Send, X, Zap, Images } from "lucide-react";
+import { Clock, Eye, EyeOff, FilePen, ImagePlus, Plus, Send, X, Zap, Images } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
@@ -82,6 +82,7 @@ export function ComposeForm({
   initial,
   plannedLocal,
   fromLibrary,
+  eventId: newEventId = null,
   hashtagSets = [],
   frequentTags = [],
   aiCaptions = false,
@@ -94,6 +95,8 @@ export function ComposeForm({
   /** Opened from the calendar: start in "Schedule" on this day ("YYYY-MM-DDTHH:mm"). */
   plannedLocal?: string;
   fromLibrary?: LibraryPick;
+  /** Opened from an event's "Add a post": the new post is linked to that event. */
+  eventId?: string | null;
   accounts: Account[];
   timeZone: string;
   minLocal: string;
@@ -152,6 +155,7 @@ export function ComposeForm({
   const [fit, setFit] = useState<"crop" | "fit">("crop");
   const [slide, setSlide] = useState(0);
   const [when, setWhen] = useState<"now" | "later">(initial || plannedLocal ? "later" : "now");
+  const [intent, setIntent] = useState<"post" | "draft">("post");
   const [showPreview, setShowPreview] = useState(false);
 
   const fullCaption = useMemo(() => [caption.trim(), tags.join(" ")].filter(Boolean).join("\n\n"), [caption, tags]);
@@ -318,8 +322,8 @@ export function ComposeForm({
             )}
           </>
         }
-        backHref={initial?.eventId ? `/events/${initial.eventId}` : "/home"}
-        backLabel={initial?.eventId ? "Back to the event" : "Back to Home"}
+        backHref={(initial?.eventId ?? newEventId) ? `/events/${initial?.eventId ?? newEventId}` : "/home"}
+        backLabel={(initial?.eventId ?? newEventId) ? "Back to the event" : "Back to Home"}
       />
     );
   }
@@ -380,12 +384,16 @@ export function ComposeForm({
     <form action={action} className="page compose-page">
       <div className="page-head">
         <h1>{initial ? (initial.isDraft ? "Edit draft" : "Edit scheduled post") : "New post"}</h1>
-        <Link href={initial?.eventId ? `/events/${initial.eventId}` : "/home"} className="button ghost desktop-only">
+        <Link
+          href={(initial?.eventId ?? newEventId) ? `/events/${initial?.eventId ?? newEventId}` : "/home"}
+          className="button ghost desktop-only"
+        >
           Cancel
         </Link>
       </div>
 
       {initial && <input type="hidden" name="edit_post_id" value={initial.postId} />}
+      {!initial && newEventId && <input type="hidden" name="event_id" value={newEventId} />}
       <div className="compose-grid">
         <section className="card form">
           <fieldset className="account-picker">
@@ -782,7 +790,21 @@ export function ComposeForm({
         </button>
         <button
           type="submit"
+          name="intent"
+          value="draft"
+          className="secondary icon-on-phone"
+          formNoValidate
+          aria-label="Save draft"
+          disabled={pending || uploading || !allUploaded || over}
+          onClick={() => setIntent("draft")}
+        >
+          <FilePen aria-hidden="true" />
+          <span className="btn-label">{pending && intent === "draft" ? "Saving…" : "Save draft"}</span>
+        </button>
+        <button
+          type="submit"
           className="grow"
+          onClick={() => setIntent("post")}
           disabled={
             pending || uploading || !allUploaded || over || selected.length === 0 || storyTooMany || storyTooLong
           }
@@ -791,17 +813,19 @@ export function ComposeForm({
             ? video
               ? "Uploading video…"
               : "Uploading photos…"
-            : pending
-              ? when === "now"
-                ? "Publishing… (up to a minute)"
-                : initial
-                  ? "Saving…"
-                  : "Scheduling…"
-              : when === "now"
-                ? "Post now"
-                : initial && !initial.isDraft
-                  ? "Save changes"
-                  : "Schedule post"}
+            : pending && intent === "draft"
+              ? "Saving draft…"
+              : pending
+                ? when === "now"
+                  ? "Publishing… (up to a minute)"
+                  : initial
+                    ? "Saving…"
+                    : "Scheduling…"
+                : when === "now"
+                  ? "Post now"
+                  : initial && !initial.isDraft
+                    ? "Save changes"
+                    : "Schedule post"}
           {when === "now" ? <Send aria-hidden="true" /> : <Clock aria-hidden="true" />}
         </button>
       </div>

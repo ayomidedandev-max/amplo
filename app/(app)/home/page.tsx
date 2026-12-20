@@ -100,6 +100,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
     { data: archived },
     { data: deleted },
     { data: nextEvents },
+    { data: drafts },
   ] = await Promise.all([
     supabase
       .from("social_account_summaries")
@@ -159,6 +160,15 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .gte("starts_at", new Date().toISOString())
       .order("starts_at")
       .limit(1),
+    supabase
+      .from("posts")
+      .select(`${select}, updated_at, events(name)`)
+      .eq("organization_id", org.id)
+      .eq("status", "draft")
+      .is("deleted_at", null)
+      .is("parent_post_id", null)
+      .order("updated_at", { ascending: false })
+      .limit(30),
   ]);
   // Stories that go out alongside a main post ("Also share to Story").
   const parentIds = [...(upcoming ?? []), ...(recent ?? [])].map((p) => p.id);
@@ -303,6 +313,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
           Your new password is set. You&apos;re signed in.
         </p>
       )}
+      {params.msg === "draft" && <p className="notice success">Draft saved. Pick it up any time under Drafts.</p>}
       {params.deleted && (
         <p className="notice success" role="status">
           {typeof params.deleted === "string" ? params.deleted : "The workspace"} was deleted. You&apos;re now in{" "}
@@ -408,6 +419,63 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               </ul>
             )}
           </section>
+
+          {drafts && drafts.length > 0 && (
+            <details className="card fold" id="drafts" open={params.msg === "draft" || undefined}>
+              <summary>
+                <h2>Drafts</h2>
+                <span className="pill">{drafts.length}</span>
+              </summary>
+              <ul className="list">
+                {(drafts as unknown as (Post & { updated_at: string; events: { name: string } | null })[]).map((p) => {
+                  const { day, time } = dayAndTime(p.updated_at ?? p.created_at, org.timezone);
+                  const ev = Array.isArray(p.events) ? p.events[0] : p.events;
+                  return (
+                    <li key={p.id}>
+                      <span className="when-col">
+                        <b>{day}</b>
+                        <span className="muted">{time}</span>
+                      </span>
+                      {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
+                      <div className="item-body">
+                        <p className="caption">{p.caption || <i className="muted">No caption yet</i>}</p>
+                        <div className="meta">
+                          <span className="pill draft">Draft</span>
+                          {ev?.name && <span className="small muted">{ev.name}</span>}
+                          {p.scheduled_at && (
+                            <span className="small muted">
+                              Planned for {dayAndTime(p.scheduled_at, org.timezone).day}
+                            </span>
+                          )}
+                          <span className="platform-list">
+                            {platforms(p).map((pl) => (
+                              <span key={pl} className="platform-chip" title={PLATFORM_NAME[pl] ?? pl}>
+                                <PlatformBadge platform={pl} size={18} />
+                                <span className="sr-only">{PLATFORM_NAME[pl] ?? pl}</span>
+                              </span>
+                            ))}
+                          </span>
+                        </div>
+                        <div className="item-actions">
+                          <Link href={`/compose?edit=${p.id}`} className="button secondary small">
+                            Continue
+                            <Pencil aria-hidden="true" />
+                          </Link>
+                          <form action={deletePost}>
+                            <input type="hidden" name="post_id" value={p.id} />
+                            <button type="submit" className="ghost small" aria-label="Delete this draft">
+                              Delete
+                              <X aria-hidden="true" />
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
 
           {!recent || recent.length === 0 ? (
             <section className="card">

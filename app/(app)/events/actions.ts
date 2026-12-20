@@ -3,64 +3,24 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { STEP_LABEL, type CampaignStep } from "@/lib/campaign";
-import { applyEventChange, createCampaignPosts, type EventRow } from "@/lib/events";
+import { applyEventChange, type EventRow } from "@/lib/events";
 import { deleteOriginal, downloadOriginal, prepareForInstagram, storePublicJpeg } from "@/lib/media";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { zonedTimeToUtc } from "@/lib/time";
+import { readDetails } from "@/lib/event-details";
 import { requireWorkspace } from "@/lib/workspace";
 
-export type EventFormState = { status: "idle" } | { status: "error"; message: string };
-
-const MAX_DAYS_AHEAD = 74;
 const EVENT_COLS =
   "id, organization_id, name, starts_at, venue, description, flyer_path, flyer_url, flyer_width, flyer_height";
 
-function readDetails(formData: FormData, timeZone: string) {
-  const name = String(formData.get("name") || "").trim();
-  const date = String(formData.get("date") || "");
-  const time = String(formData.get("time") || "");
-  const venue = String(formData.get("venue") || "").trim() || null;
-  const description = String(formData.get("description") || "").trim() || null;
-  const extra = (k: string, max: number) =>
-    String(formData.get(k) || "")
-      .trim()
-      .slice(0, max) || null;
-  const hype = {
-    audience: extra("audience", 200),
-    goal: extra("goal", 60),
-    vibe: extra("vibe", 120),
-    assets: extra("assets", 500),
-  };
-  if (!name) return { error: "Give the event a name." };
-  if (name.length > 120) return { error: "Keep the event name under 120 characters." };
-  if (venue && venue.length > 160) return { error: "Keep the venue under 160 characters." };
-  if (description && description.length > 500) return { error: "Keep the description under 500 characters." };
-  const startsAt = zonedTimeToUtc(`${date}T${time}`, timeZone);
-  if (!startsAt) return { error: "Pick the event's date and start time." };
-  if (startsAt.getTime() < Date.now() + 60 * 60 * 1000) return { error: "The event needs to be in the future." };
-  if (startsAt.getTime() > Date.now() + MAX_DAYS_AHEAD * 86400000)
-    return { error: `Events can be up to ${MAX_DAYS_AHEAD} days away for now (Instagram scheduling limit).` };
-  return { name, venue, description, startsAt, ...hype };
-}
+export type EventFormState = { status: "idle" } | { status: "error"; message: string };
 
 export async function createEvent(_prev: EventFormState, formData: FormData): Promise<EventFormState> {
   const { user, org } = await requireWorkspace();
   const details = readDetails(formData, org.timezone);
   if ("error" in details) return { status: "error", message: details.error! };
   const flyerRef = String(formData.get("flyer") || "");
-  const accountIds = formData.getAll("account_ids").map(String).filter(Boolean);
-  if (accountIds.length === 0) return { status: "error", message: "Choose at least one account for the campaign." };
-
   const supabase = await createClient();
-  const { data: accounts } = await supabase
-    .from("social_account_summaries")
-    .select("id")
-    .eq("organization_id", org.id)
-    .in("status", ["connected", "expiring"])
-    .in("id", accountIds);
-  if (!accounts || accounts.length !== accountIds.length)
-    return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
 
   // The flyer is kept whole (never cropped) and stored once; every post shares it.
   let flyer: { path: string; publicUrl: string; width: number; height: number } | null = null;
@@ -97,16 +57,7 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
     .single();
   if (error || !event) return { status: "error", message: error?.message ?? "Couldn't save the event." };
 
-  await createCampaignPosts({
-    event: event as EventRow,
-    userId: user.id,
-    timeZone: org.timezone,
-    accountIds,
-    insertPost: async (row) => {
-      const { data } = await supabase.from("posts").insert(row).select("id").single();
-      return data?.id ?? null;
-    },
-  });
+  // A custom event starts empty: posts are added from its page (or planned with Campaign Studio+).
   redirect(`/events/${event.id}?msg=created`);
 }
 

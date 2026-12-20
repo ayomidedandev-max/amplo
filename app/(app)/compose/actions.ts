@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   ACCEPTED_IMAGES,
   ACCEPTED_VIDEOS,
@@ -73,6 +74,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   const { user, org } = await requireWorkspace();
 
   const when = String(formData.get("when") || "now");
+  // "Save draft": keep whatever's there so far; nothing is checked against the platforms until it's posted.
+  const asDraft = formData.get("intent") === "draft";
   const accountIds = formData.getAll("accounts").map(String).filter(Boolean);
   const uploadPaths = formData.getAll("upload_path").map(String).filter(Boolean);
   const fit: FitMode = formData.get("fit") === "fit" ? "fit" : "crop";
@@ -100,7 +103,8 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       ? "story"
       : "feed";
 
-  if (accountIds.length === 0) return { status: "error", message: "Choose at least one account to post to." };
+  if (accountIds.length === 0 && !asDraft)
+    return { status: "error", message: "Choose at least one account to post to." };
   if (videoRef && uploadPaths.length > 0)
     return { status: "error", message: "A post can have photos or one video, not both." };
   // Instagram extras: collaborators (feed, carousel, Reel) and people tags.
@@ -144,7 +148,11 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (hashtags.length > 30) return { status: "error", message: "Instagram allows at most 30 hashtags." };
 
   let scheduledAt: Date | null = null;
-  if (when === "later") {
+  if (asDraft) {
+    // A draft can remember a planned time, but doesn't need one.
+    const planned = when === "later" ? zonedTimeToUtc(String(formData.get("scheduled_at") || ""), org.timezone) : null;
+    scheduledAt = planned && planned.getTime() > Date.now() ? planned : null;
+  } else if (when === "later") {
     scheduledAt = zonedTimeToUtc(String(formData.get("scheduled_at") || ""), org.timezone);
     if (!scheduledAt) return { status: "error", message: "Pick a date and time for the post." };
     const lead = scheduledAt.getTime() - Date.now();
@@ -163,15 +171,30 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (!accounts || accounts.length !== accountIds.length) {
     return { status: "error", message: "One of those accounts isn't connected to this workspace any more." };
   }
-  if (accounts.some((a) => a.platform === "tiktok")) {
+  if (asDraft && !caption.trim() && uploadPaths.length === 0 && !videoRef)
+    return { status: "error", message: "Write something or add a photo before saving a draft." };
+  if (!asDraft && accounts.some((a) => a.platform === "tiktok")) {
     if (!tiktokSettings) return { status: "error", message: "Choose who can see the TikTok post." };
     if (uploadPaths.length === 0 && !videoRef)
       return { status: "error", message: "TikTok posts need a video or photos." };
     if (!ttDraft && formData.get("tt_consent") !== "1")
       return { status: "error", message: "Tick the box agreeing to TikTok's Music Usage Confirmation." };
   }
-  if (uploadPaths.length === 0 && !videoRef && accounts.some((a) => a.platform === "instagram"))
+  if (!asDraft && uploadPaths.length === 0 && !videoRef && accounts.some((a) => a.platform === "instagram"))
     return { status: "error", message: "Add a photo or video. Instagram posts need one (LinkedIn can be text only)." };
+
+  // A post added from an event's page stays linked to that event.
+  let eventId: string | null = null;
+  const eventRef = String(formData.get("event_id") || "");
+  if (eventRef) {
+    const { data: ev } = await admin
+      .from("events")
+      .select("id")
+      .eq("id", eventRef)
+      .eq("organization_id", org.id)
+      .maybeSingle();
+    eventId = ev?.id ?? null;
+  }
 
   // Editing a scheduled post? Make sure it's ours and hasn't started publishing.
   const editId = String(formData.get("edit_post_id") || "");
@@ -345,7 +368,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         collaborators: format === "story" ? [] : collaborators,
         user_tags: userTags,
         tiktok_settings: tiktokSettings,
-        status: scheduledAt ? "scheduled" : "publishing",
+        status: asDraft ? "draft" : scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
         updated_at: new Date().toISOString(),
       })
@@ -393,8 +416,9 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         collaborators: format === "story" ? [] : collaborators,
         user_tags: userTags,
         tiktok_settings: tiktokSettings,
-        status: scheduledAt ? "scheduled" : "publishing",
+        status: asDraft ? "draft" : scheduledAt ? "scheduled" : "publishing",
         scheduled_at: scheduledAt?.toISOString() ?? null,
+        event_id: eventId,
       })
       .select("id")
       .single();
@@ -424,15 +448,17 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   }
   if (originalsToDelete.length) await Promise.all(originalsToDelete.map(deleteOriginal));
 
-  const { error: varErr } = await admin
-    .from("post_variants")
-    .insert(accounts.map((a) => ({ post_id: postId, social_account_id: a.id, status: "pending" })));
-  if (varErr) return { status: "error", message: varErr.message };
+  if (accounts.length) {
+    const { error: varErr } = await admin
+      .from("post_variants")
+      .insert(accounts.map((a) => ({ post_id: postId, social_account_id: a.id, status: "pending" })));
+    if (varErr) return { status: "error", message: varErr.message };
+  }
 
   // "Also share to Story": a linked Story post for the Instagram accounts, going out at the same time.
   const storyNote = await syncCompanionStory({
     parentId: postId,
-    enabled: alsoStory,
+    enabled: alsoStory && !asDraft,
     orgId: org.id,
     userId: user.id,
     instagramIds: accounts.filter((a) => a.platform === "instagram").map((a) => a.id),
@@ -441,6 +467,10 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     userTags,
   });
 
+  if (asDraft) {
+    revalidatePath("/home");
+    redirect(eventId ? `/events/${eventId}?msg=draft` : "/home?msg=draft#drafts");
+  }
   if (scheduledAt) {
     return {
       status: "scheduled",

@@ -2,13 +2,17 @@ import { countdownLabel } from "@/lib/countdown";
 import { EmptyState } from "@/components/shapes";
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
-import { nowMs } from "@/lib/local-time";
+import { localParts, nowMs } from "@/lib/local-time";
+import { aiCaptionsOn } from "@/lib/config";
+import { StudioLauncher } from "./studio-launcher";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 import { EventThumb } from "./event-date";
 
 export const metadata = { title: "Events" };
+// Campaign Studio+ plans from this page, which can take up to a couple of minutes.
+export const maxDuration = 120;
 
 type Row = {
   id: string;
@@ -70,7 +74,7 @@ export default async function Events({ searchParams }: PageProps<"/events">) {
       <header className="page-head">
         <div>
           <h1>Events</h1>
-          <p className="muted">One event, a whole run of posts: announcement, countdown, day-of and recap.</p>
+          <p className="muted">Keep every event and its posts in one place.</p>
         </div>
         <Link href="/events/new" className="button">
           New event <Plus aria-hidden="true" />
@@ -78,13 +82,15 @@ export default async function Events({ searchParams }: PageProps<"/events">) {
       </header>
       {msg === "deleted" && <p className="notice">Event deleted. Anything already posted is still on Instagram.</p>}
 
+      <StudioLauncher enabled={aiCaptionsOn()} minDate={localParts(new Date(), org.timezone).date} />
+
       <section className="card stack-sm">
         <h2>Upcoming</h2>
         {upcoming.length ? (
           <ul className="list">{upcoming.map(card)}</ul>
         ) : (
           <EmptyState tone="coral">
-            No events coming up. Add one and we&apos;ll draft the whole run of posts for you.
+            No events coming up. Create one yourself, or let Campaign Studio+ plan it with you.
           </EmptyState>
         )}
       </section>
