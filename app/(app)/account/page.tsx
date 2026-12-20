@@ -5,6 +5,9 @@ import { WorkspaceIcon } from "@/components/workspace-icon";
 import { orgKindLabel } from "@/lib/org-kinds";
 import { listWorkspaces, requireWorkspace } from "@/lib/workspace";
 import { leaveWorkspace, switchWorkspace } from "../settings/team-actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { accountLabel } from "@/lib/platforms";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Workspaces" };
 
@@ -16,6 +19,13 @@ export default async function Workspaces({ searchParams }: PageProps<"/account">
   const { user, org } = await requireWorkspace();
   const workspaces = await listWorkspaces(user.id);
   const others = workspaces.filter((w) => w.id !== org.id);
+  // Accounts this person connected here: they keep running on their login after they leave.
+  const { data: mine } = await createAdminClient()
+    .from("social_accounts")
+    .select("id, platform, username")
+    .eq("organization_id", org.id)
+    .eq("connected_by", user.id)
+    .neq("status", "disconnected");
 
   return (
     <div className="page" style={{ maxWidth: 720 }}>
@@ -66,12 +76,35 @@ export default async function Workspaces({ searchParams }: PageProps<"/account">
               Workspace settings <Settings aria-hidden="true" />
             </Link>
           )}
-          <form action={leaveWorkspace}>
-            <input type="hidden" name="org_id" value={org.id} />
-            <button className="ghost" type="submit">
-              Leave this workspace
-            </button>
-          </form>
+          {mine && mine.length > 0 ? (
+            <ConfirmDialog
+              trigger="Leave this workspace"
+              triggerClassName="ghost"
+              title={`Leave ${org.name}?`}
+              proceedLabel="Leave workspace"
+              action={leaveWorkspace}
+              fields={{ org_id: org.id }}
+            >
+              <p>You connected {mine.length === 1 ? "this account" : "these accounts"}:</p>
+              <ul>
+                {mine.map((a) => (
+                  <li key={a.id}>{accountLabel(a.platform, a.username)}</li>
+                ))}
+              </ul>
+              <p>
+                {mine.length === 1 ? "It keeps" : "They keep"} posting through your login after you leave. Before you
+                go, make sure another admin can manage {mine.length === 1 ? "it" : "them"} on the platform, so they can
+                reconnect with their own login. Admins will see a reminder in Settings.
+              </p>
+            </ConfirmDialog>
+          ) : (
+            <form action={leaveWorkspace}>
+              <input type="hidden" name="org_id" value={org.id} />
+              <button className="ghost" type="submit">
+                Leave this workspace
+              </button>
+            </form>
+          )}
         </div>
       </section>
 

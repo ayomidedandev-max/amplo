@@ -5210,3 +5210,50 @@ button.library-all {
     display: none;
   }
 }
+
+/* Account handover card in Settings */
+.handover {
+  background: color-mix(in srgb, var(--sun, #ffc93c) 16%, var(--card));
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+.handover p {
+  margin: 0;
+}
+.handover-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.handover-list li {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+}
+.handover-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.handover-list a:not(.button) {
+  white-space: nowrap;
+}
+.handover-list svg {
+  vertical-align: -2px;
+}
+.handover-go {
+  justify-self: start;
+  margin-top: 2px;
+}
+.settings-account-owner {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -12,6 +12,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { deleteHashtagSet, disconnectAccount } from "./actions";
 import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
 import { changeRole, removeMember, revokeInvite } from "./team-actions";
+import { Handover } from "./handover";
 
 export const metadata = { title: "Settings" };
 
@@ -57,6 +58,31 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   );
   const pending = (invites ?? []).filter((i) => new Date(i.expires_at) > new Date());
 
+  // Who connected each account, so it's clear whose login each one relies on.
+  const { data: owners } = await admin.from("social_accounts").select("id, connected_by").eq("organization_id", org.id);
+  const connectedBy = new Map((owners ?? []).map((o) => [o.id as string, (o.connected_by as string | null) ?? null]));
+  const memberIds = new Set(members.map((m) => m.id));
+  const formerIds = [...new Set([...connectedBy.values()].filter((id): id is string => !!id && !memberIds.has(id)))];
+  const formerNames = new Map(
+    await Promise.all(
+      formerIds.map(async (id) => {
+        const { data } = await admin.auth.admin.getUserById(id);
+        return [id, chosenName(data.user) ?? data.user?.email ?? "A former teammate"] as const;
+      }),
+    ),
+  );
+  const ownerName = (accountId: string) => {
+    const id = connectedBy.get(accountId);
+    if (!id) return null;
+    if (id === user.id) return "you";
+    const m = members.find((x) => x.id === id);
+    return m ? (m.name ?? m.email) : (formerNames.get(id) ?? null);
+  };
+  const orphaned = (accounts ?? []).filter((a) => {
+    const id = connectedBy.get(a.id);
+    return a.status !== "disconnected" && !!id && !memberIds.has(id);
+  });
+
   return (
     <div className="page">
       <div className="page-head">
@@ -76,6 +102,9 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
             </a>
           )}
         </div>
+        {isAdmin && orphaned.length > 0 && (
+          <Handover accounts={orphaned} names={orphaned.map((a) => ownerName(a.id))} />
+        )}
         {accounts && accounts.length > 0 ? (
           <div>
             {accounts.map((a) => (
@@ -93,6 +122,9 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                           : "Disconnected"}
                     </span>
                   </span>
+                  {ownerName(a.id) && (
+                    <span className="muted small settings-account-owner">Connected by {ownerName(a.id)}</span>
+                  )}
                 </span>
                 {isAdmin && (
                   <span className="settings-account-actions">
@@ -124,7 +156,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         )}
         <p className="small muted">
           {isAdmin
-            ? "LinkedIn connects your personal profile. LinkedIn company Pages and Facebook Pages are coming later."
+            ? "Tip: make sure at least two people can manage each account on the platform itself, so posting never depends on one person's login."
             : "Only admins can connect or disconnect accounts."}
         </p>
       </section>
