@@ -1,4 +1,5 @@
 import { countdownLabel } from "@/lib/countdown";
+import { homeGreeting } from "@/lib/greetings";
 import { Shape, EmptyState } from "@/components/shapes";
 import { accountLabel, PLATFORM_NAME } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
@@ -73,17 +74,6 @@ const STATUS_LABEL: Record<string, string> = {
 
 function daysAgoIso(days: number) {
   return new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
-}
-
-function greeting(timeZone: string) {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(new Date()),
-  );
-  if (hour < 4) return "Up late";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  if (hour < 22) return "Good evening";
-  return "Good night";
 }
 
 function dayAndTime(iso: string, timeZone: string) {
@@ -330,9 +320,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
         <Shape name="sparkle" className="greeting-sparkle" />
         <div>
           <p className="eyebrow">{today}</p>
-          <h1>
-            {greeting(org.timezone)}, {name}
-          </h1>
+          <h1>{homeGreeting(name, org.timezone)}</h1>
         </div>
         {hasAccounts && (
           <Link href="/compose" className="button desktop-only">
