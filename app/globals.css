@@ -5285,7 +5285,7 @@ button.library-all {
 }
 /* The "a": pops in, centred, then slides left into place */
 .splash-mark {
-  transform: translateX(1082px);
+  transform: translate(1082px, 40px); /* centred on its own; drifts up into the word as it slides */
   animation: splash-slide 0.6s cubic-bezier(0.65, 0, 0.35, 1) 1.05s forwards;
 }
 .splash-window {
