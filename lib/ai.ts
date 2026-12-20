@@ -1,9 +1,9 @@
-// Shared helpers for Amplo's AI features (captions, Hype Plan). All need ANTHROPIC_API_KEY.
+// Shared helpers for Amplo's AI features (captions, Campaign Studio+). All need ANTHROPIC_API_KEY.
 import { createAdminClient } from "./supabase/admin";
 
 export const AI_DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT) || 40;
 
-/** How many AI "units" this workspace has used in the last 24 hours (a caption is 1, a Hype Plan is 5). */
+/** How many AI "units" this workspace has used in the last 24 hours (a caption is 1, a Campaign Studio+ is 5). */
 export async function aiUsedToday(organizationId: string) {
   const { count } = await createAdminClient()
     .from("ai_requests")

@@ -62,7 +62,7 @@ export function EventFields({
         open={!!(defaults?.audience || defaults?.goal || defaults?.vibe || defaults?.assets)}
       >
         <summary>
-          Help Hype Plan plan your content <span className="hint">Optional</span>
+          Help Campaign Studio+ plan your content <span className="hint">Optional</span>
         </summary>
         <div className="stack" style={{ marginTop: 12 }}>
           <label className="field">

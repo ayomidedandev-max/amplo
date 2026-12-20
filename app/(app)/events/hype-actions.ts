@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 
-const PLAN_UNITS = 5; // a Hype Plan counts as 5 captions towards the daily AI limit
+const PLAN_UNITS = 5; // a Campaign Studio+ counts as 5 captions towards the daily AI limit
 
 const back = (eventId: string, msg: string) => {
   revalidatePath(`/events/${eventId}`);
@@ -49,7 +49,7 @@ async function eventAccounts(admin: ReturnType<typeof createAdminClient>, orgId:
 /** Asks Claude to plan the event's content and saves the ideas (keeping any already added to the calendar). */
 export async function generateHypePlan(formData: FormData) {
   const eventId = String(formData.get("event_id") || "");
-  if (!process.env.ANTHROPIC_API_KEY) back(eventId, "Hype Plan is coming soon.");
+  if (!process.env.ANTHROPIC_API_KEY) back(eventId, "Campaign Studio+ is coming soon.");
   const { user, org, admin, event } = await loadEvent(eventId);
 
   if ((await aiUsedToday(org.id)) + PLAN_UNITS > AI_DAILY_LIMIT)
@@ -115,7 +115,7 @@ export async function generateHypePlan(formData: FormData) {
     .update({ plan_trends: plan!.trends || null, plan_generated_at: new Date().toISOString() })
     .eq("id", eventId);
   await recordAiUse(org.id, user.id, PLAN_UNITS);
-  back(eventId, `Your Hype Plan is ready: ${plan!.items.length} ideas. Add the ones you like to your calendar.`);
+  back(eventId, `Your Campaign Studio+ plan is ready: ${plan!.items.length} ideas. Add the ones you like to your calendar.`);
 }
 
 /** Turns ideas into draft posts on the event (and calendar). Photos or videos get added when they're made. */

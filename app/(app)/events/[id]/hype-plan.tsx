@@ -18,7 +18,7 @@ export type HypeRow = {
   status: string;
 };
 
-/** The Hype Plan: AI-planned content ideas for the event, each one can go on the calendar as a draft. */
+/** The Campaign Studio+: AI-planned content ideas for the event, each one can go on the calendar as a draft. */
 export function HypePlan({
   eventId,
   items,
@@ -36,7 +36,7 @@ export function HypePlan({
   return (
     <section className="card stack hype" id="hype">
       <div className="card-head">
-        <h2>Hype Plan</h2>
+        <h2>Campaign Studio+</h2>
         {items.length > 0 && <span className="pill">{items.length} ideas</span>}
       </div>
 

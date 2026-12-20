@@ -47,7 +47,7 @@ export function HypeButton({ eventId, enabled, label }: { eventId: string; enabl
         </button>
         {toast && (
           <div className="ai-cap-toast hype-toast" role="status">
-            Hype Plan coming soon
+            Campaign Studio+ coming soon
           </div>
         )}
       </div>

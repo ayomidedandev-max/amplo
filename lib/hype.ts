@@ -1,4 +1,4 @@
-// Hype Plan: asks Claude for a content calendar for an event, and checks what comes back.
+// Campaign Studio+: asks Claude for a content calendar for an event, and checks what comes back.
 import { zonedTimeToUtc } from "./time";
 
 export const HYPE_FORMATS = ["reel", "carousel", "graphic", "story", "poll", "video", "text", "live"] as const;
