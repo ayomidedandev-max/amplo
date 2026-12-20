@@ -5,6 +5,7 @@ import "@fontsource/syne/700.css";
 import "@fontsource/syne/800.css";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
+import { Splash } from "@/components/splash";
 
 export const metadata: Metadata = {
   // Absolute links for the share preview image (follows APP_URL, so it moves to amplo.ng with the app).
@@ -27,7 +28,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = (await cookies()).get("theme")?.value;
   return (
     <html lang="en" data-theme={theme === "light" || theme === "dark" ? theme : undefined}>
-      <body>{children}</body>
+      <body>
+        <Splash />
+        {children}
+      </body>
     </html>
   );
 }

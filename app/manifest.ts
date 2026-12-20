@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Plan and post to all your organization's social accounts in one place.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#fff8f0",
+    background_color: "#6c3bff", // the phone's own launch screen matches the Amplo splash
     theme_color: "#6c3bff",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
