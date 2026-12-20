@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/date-input";
 import { GOALS } from "@/lib/hype";
 
 /** Name, date, time, venue and description: shared by "New event" and "Edit event". */
@@ -30,12 +31,12 @@ export function EventFields({
           placeholder="e.g. Product launch party"
         />
       </label>
-      <div className="row-start" style={{ gap: 12 }}>
-        <label className="field" style={{ flex: "1 1 160px" }}>
+      <div className="date-time-row">
+        <label className="field">
           <span>Date</span>
-          <input type="date" name="date" required min={minDate} defaultValue={defaults?.date} />
+          <DateInput name="date" required min={minDate} defaultValue={defaults?.date} />
         </label>
-        <label className="field" style={{ flex: "1 1 120px" }}>
+        <label className="field">
           <span>Starts at</span>
           <input type="time" name="time" required defaultValue={defaults?.time ?? "16:00"} step={300} />
         </label>

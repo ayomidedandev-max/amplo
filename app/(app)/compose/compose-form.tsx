@@ -16,6 +16,7 @@ import { UsernameChips } from "./username-chips";
 import { CaptionAI } from "./caption-ai";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
+import { PlatformSection } from "./platform-section";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
 type Account = { id: string; username: string; platform: string; avatar_url?: string | null };
@@ -551,49 +552,6 @@ export function ComposeForm({
             )}
           </div>
 
-          {(hasMedia || isStory) && (
-            <fieldset className="radio-row">
-              <legend>Post as</legend>
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="format_ui"
-                  checked={!isStory}
-                  onChange={() => setFormat(video ? "reel" : "feed")}
-                />
-                {video ? "Reel" : photos.length > 1 ? "Carousel post" : "Feed post"}
-              </label>
-              <label className="choice">
-                <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
-                Story
-              </label>
-            </fieldset>
-          )}
-          <input
-            type="hidden"
-            name="format"
-            value={video ? (isStory ? "story" : "reel") : isStory ? "story" : "feed"}
-          />
-          {isStory && (
-            <p className="hint" style={{ marginTop: -8 }}>
-              Instagram Stories disappear after 24 hours and don&apos;t show a caption. Several photos post as several
-              Story frames, in order. Stickers, music and links can&apos;t be added from other apps. LinkedIn has no
-              Stories, so it gets a normal post.
-            </p>
-          )}
-          {storyTooMany && (
-            <p className="notice error">A Story is one photo. Remove the extra photos or post a carousel.</p>
-          )}
-          {storyTooLong && (
-            <p className="notice error">Stories can be up to 60 seconds. Trim the video or post it as a Reel.</p>
-          )}
-          {video && !isStory && (
-            <p className="hint" style={{ marginTop: -8 }}>
-              Reels look best tall (9:16). Instagram takes a few minutes to process videos, so it may go live a little
-              after you post. You&apos;ll get a notification.
-            </p>
-          )}
-
           <div className="field">
             <label htmlFor="caption" className="row">
               Caption
@@ -620,19 +578,59 @@ export function ComposeForm({
 
           <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
 
-          {tiktokAccount && (
-            <TikTokPanel
-              accountId={tiktokAccount}
-              hasVideo={!!video}
-              hasPhotos={photos.length > 0}
-              videoSeconds={video?.duration ?? 0}
-              initial={initial?.tiktokSettings ?? null}
-            />
-          )}
-
+          <input
+            type="hidden"
+            name="format"
+            value={video ? (toInstagram && isStory ? "story" : "reel") : toInstagram && isStory ? "story" : "feed"}
+          />
           {toInstagram && (
-            <div className="stack-sm ig-extras">
-              <span className="small muted">Instagram only</span>
+            <PlatformSection
+              platform="instagram"
+              title="Instagram settings"
+              summary={[
+                isStory ? "Story" : video ? "Reel" : photos.length > 1 ? "Carousel" : "Feed post",
+                collaborators.length
+                  ? `${collaborators.length} collaborator${collaborators.length > 1 ? "s" : ""}`
+                  : "",
+                peopleTags.length ? `${peopleTags.length} tagged` : "",
+                alsoStory && !isStory ? "also to Story" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              {(hasMedia || isStory) && (
+                <fieldset className="radio-row">
+                  <legend>Post as</legend>
+                  <label className="choice">
+                    <input
+                      type="radio"
+                      name="format_ui"
+                      checked={!isStory}
+                      onChange={() => setFormat(video ? "reel" : "feed")}
+                    />
+                    {video ? "Reel" : photos.length > 1 ? "Carousel post" : "Feed post"}
+                  </label>
+                  <label className="choice">
+                    <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
+                    Story
+                  </label>
+                </fieldset>
+              )}
+
+              {isStory && (
+                <p className="hint" style={{ marginTop: -8 }}>
+                  Instagram Stories disappear after 24 hours and don&apos;t show a caption. Several photos post as
+                  several Story frames, in order. Stickers, music and links can&apos;t be added from other apps.
+                  LinkedIn has no Stories, so it gets a normal post.
+                </p>
+              )}
+              {video && !isStory && (
+                <p className="hint" style={{ marginTop: -8 }}>
+                  Reels look best tall (9:16). Instagram takes a few minutes to process videos, so it may go live a
+                  little after you post. You&apos;ll get a notification.
+                </p>
+              )}
+
               {!isStory && (
                 <UsernameChips
                   label="Collaborators"
@@ -676,7 +674,24 @@ export function ComposeForm({
                   </span>
                 </label>
               )}
-            </div>
+            </PlatformSection>
+          )}
+          {tiktokAccount && (
+            <PlatformSection platform="tiktok" title="TikTok settings" summary="Choose who can see it" defaultOpen>
+              <TikTokPanel
+                accountId={tiktokAccount}
+                hasVideo={!!video}
+                hasPhotos={photos.length > 0}
+                videoSeconds={video?.duration ?? 0}
+                initial={initial?.tiktokSettings ?? null}
+              />
+            </PlatformSection>
+          )}
+          {toInstagram && storyTooMany && (
+            <p className="notice error">A Story is one photo. Remove the extra photos or post a carousel.</p>
+          )}
+          {toInstagram && storyTooLong && (
+            <p className="notice error">Stories can be up to 60 seconds. Trim the video or post it as a Reel.</p>
           )}
 
           <fieldset className="radio-row">
