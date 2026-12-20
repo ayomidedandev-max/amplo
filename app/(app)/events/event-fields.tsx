@@ -1,9 +1,21 @@
+import { GOALS } from "@/lib/hype";
+
 /** Name, date, time, venue and description: shared by "New event" and "Edit event". */
 export function EventFields({
   defaults,
   minDate,
 }: {
-  defaults?: { name: string; date: string; time: string; venue: string; description: string };
+  defaults?: {
+    name: string;
+    date: string;
+    time: string;
+    venue: string;
+    description: string;
+    audience?: string;
+    goal?: string;
+    vibe?: string;
+    assets?: string;
+  };
   minDate: string;
 }) {
   return (
@@ -45,6 +57,55 @@ export function EventFields({
         </span>
         <textarea name="description" maxLength={500} rows={3} defaultValue={defaults?.description} />
       </label>
+      <details
+        className="hype-details"
+        open={!!(defaults?.audience || defaults?.goal || defaults?.vibe || defaults?.assets)}
+      >
+        <summary>
+          Help Hype Plan plan your content <span className="hint">Optional</span>
+        </summary>
+        <div className="stack" style={{ marginTop: 12 }}>
+          <label className="field">
+            <span>Who is it for?</span>
+            <input
+              name="audience"
+              maxLength={200}
+              defaultValue={defaults?.audience}
+              placeholder="e.g. Final-year law students and young lawyers in Lagos"
+            />
+          </label>
+          <label className="field">
+            <span>Main goal</span>
+            <select name="goal" defaultValue={defaults?.goal ?? ""}>
+              <option value="">Choose one</option>
+              {GOALS.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Vibe</span>
+            <input
+              name="vibe"
+              maxLength={120}
+              defaultValue={defaults?.vibe}
+              placeholder="e.g. Fun and youthful, formal, faith-based"
+            />
+          </label>
+          <label className="field">
+            <span>What do you have to work with?</span>
+            <textarea
+              name="assets"
+              maxLength={500}
+              rows={3}
+              defaultValue={defaults?.assets}
+              placeholder="e.g. Two guest speakers, a sponsor (Access Bank), photos from last year, a small budget for a video shoot"
+            />
+          </label>
+        </div>
+      </details>
     </>
   );
 }

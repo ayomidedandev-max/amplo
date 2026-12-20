@@ -22,6 +22,16 @@ function readDetails(formData: FormData, timeZone: string) {
   const time = String(formData.get("time") || "");
   const venue = String(formData.get("venue") || "").trim() || null;
   const description = String(formData.get("description") || "").trim() || null;
+  const extra = (k: string, max: number) =>
+    String(formData.get(k) || "")
+      .trim()
+      .slice(0, max) || null;
+  const hype = {
+    audience: extra("audience", 200),
+    goal: extra("goal", 60),
+    vibe: extra("vibe", 120),
+    assets: extra("assets", 500),
+  };
   if (!name) return { error: "Give the event a name." };
   if (name.length > 120) return { error: "Keep the event name under 120 characters." };
   if (venue && venue.length > 160) return { error: "Keep the venue under 160 characters." };
@@ -31,7 +41,7 @@ function readDetails(formData: FormData, timeZone: string) {
   if (startsAt.getTime() < Date.now() + 60 * 60 * 1000) return { error: "The event needs to be in the future." };
   if (startsAt.getTime() > Date.now() + MAX_DAYS_AHEAD * 86400000)
     return { error: `Events can be up to ${MAX_DAYS_AHEAD} days away for now (Instagram scheduling limit).` };
-  return { name, venue, description, startsAt };
+  return { name, venue, description, startsAt, ...hype };
 }
 
 export async function createEvent(_prev: EventFormState, formData: FormData): Promise<EventFormState> {
@@ -73,6 +83,10 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
       starts_at: details.startsAt.toISOString(),
       venue: details.venue,
       description: details.description,
+      audience: details.audience,
+      goal: details.goal,
+      vibe: details.vibe,
+      assets: details.assets,
       flyer_path: flyer?.path ?? null,
       flyer_url: flyer?.publicUrl ?? null,
       flyer_width: flyer?.width ?? null,
@@ -127,6 +141,10 @@ export async function updateEvent(formData: FormData) {
       name: d.name,
       venue: d.venue,
       description: d.description,
+      audience: d.audience,
+      goal: d.goal,
+      vibe: d.vibe,
+      assets: d.assets,
       starts_at: d.startsAt.toISOString(),
       updated_at: new Date().toISOString(),
     })

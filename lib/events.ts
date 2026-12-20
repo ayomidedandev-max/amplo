@@ -81,6 +81,18 @@ export async function applyEventChange(before: EventRow, after: EventRow, timeZo
     .in("status", ["draft", "scheduled"])
     .is("deleted_at", null);
   const soon = Date.now() + 2 * 60 * 1000;
+  if (shift !== 0) {
+    const { data: ideas } = await admin
+      .from("hype_items")
+      .select("id, planned_for")
+      .eq("event_id", after.id)
+      .eq("status", "idea");
+    for (const i of ideas ?? [])
+      await admin
+        .from("hype_items")
+        .update({ planned_for: new Date(new Date(i.planned_for).getTime() + shift).toISOString() })
+        .eq("id", i.id);
+  }
   for (const p of posts ?? []) {
     const step = p.campaign_step as CampaignStep | null;
     const update: Record<string, unknown> = { updated_at: new Date().toISOString() };

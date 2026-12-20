@@ -1,0 +1,125 @@
+import { CalendarPlus, X } from "lucide-react";
+import { FORMAT_LABEL } from "@/lib/hype";
+import { PLATFORM_NAME } from "@/lib/platforms";
+import { formatInZone } from "@/lib/time";
+import { addAllHype, addHypeItem, dismissHypeItem } from "../hype-actions";
+import { HypeButton } from "./hype-button";
+
+export type HypeRow = {
+  id: string;
+  planned_for: string;
+  platform: string;
+  format: string;
+  title: string;
+  idea: string;
+  visual: string | null;
+  caption: string | null;
+  purpose: string | null;
+  status: string;
+};
+
+/** The Hype Plan: AI-planned content ideas for the event, each one can go on the calendar as a draft. */
+export function HypePlan({
+  eventId,
+  items,
+  trends,
+  enabled,
+  timeZone,
+}: {
+  eventId: string;
+  items: HypeRow[];
+  trends: string | null;
+  enabled: boolean;
+  timeZone: string;
+}) {
+  const ideas = items.filter((i) => i.status === "idea");
+  return (
+    <section className="card stack hype" id="hype">
+      <div className="card-head">
+        <h2>Hype Plan</h2>
+        {items.length > 0 && <span className="pill">{items.length} ideas</span>}
+      </div>
+
+      {items.length === 0 ? (
+        <>
+          <p className="muted">
+            Not sure what to post? Amplo plans your content from now until after the event: Reels, graphics, polls and
+            more, with what to film or design and a caption for each.
+          </p>
+          <HypeButton eventId={eventId} enabled={enabled} label="Plan my content" />
+        </>
+      ) : (
+        <>
+          {trends && (
+            <p className="small hype-trends">
+              <b>Trends used:</b> {trends}
+            </p>
+          )}
+          <ol className="hype-list">
+            {items.map((it) => (
+              <li key={it.id} className={it.status === "added" ? "added" : undefined}>
+                <div className="hype-when small muted">{formatInZone(it.planned_for, timeZone)}</div>
+                <div className="hype-tags">
+                  <span className="hype-tag format">{FORMAT_LABEL[it.format] ?? it.format}</span>
+                  <span className="hype-tag">
+                    {it.platform === "any" ? "All accounts" : PLATFORM_NAME[it.platform]}
+                  </span>
+                  {it.purpose && <span className="hype-tag soft">{it.purpose}</span>}
+                </div>
+                <b className="hype-title">{it.title}</b>
+                <p className="hype-idea">{it.idea}</p>
+                {it.visual && (
+                  <p className="small hype-visual">
+                    <b>What to make:</b> {it.visual}
+                  </p>
+                )}
+                {it.caption && (
+                  <details className="hype-caption">
+                    <summary className="small">Draft caption</summary>
+                    <p className="small">{it.caption}</p>
+                  </details>
+                )}
+                <div className="step-actions">
+                  {it.status === "added" ? (
+                    <span className="small hype-added">On your calendar as a draft</span>
+                  ) : (
+                    <>
+                      <form action={addHypeItem}>
+                        <input type="hidden" name="event_id" value={eventId} />
+                        <input type="hidden" name="item_id" value={it.id} />
+                        <button type="submit" className="secondary small">
+                          Add to calendar <CalendarPlus aria-hidden="true" />
+                        </button>
+                      </form>
+                      <form action={dismissHypeItem}>
+                        <input type="hidden" name="event_id" value={eventId} />
+                        <input type="hidden" name="item_id" value={it.id} />
+                        <button type="submit" className="ghost small icon-on-phone" aria-label="Remove this idea">
+                          <span className="btn-label">Remove</span> <X aria-hidden="true" />
+                        </button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="hype-footer">
+            {ideas.length > 1 && (
+              <form action={addAllHype}>
+                <input type="hidden" name="event_id" value={eventId} />
+                <button type="submit" className="small">
+                  Add all {ideas.length} to calendar <CalendarPlus aria-hidden="true" />
+                </button>
+              </form>
+            )}
+            <HypeButton eventId={eventId} enabled={enabled} label="Plan again" />
+          </div>
+          <p className="small muted">
+            Planning again replaces ideas you haven&apos;t added. Ones already on your calendar stay.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

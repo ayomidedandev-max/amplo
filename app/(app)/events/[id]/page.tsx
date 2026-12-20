@@ -8,6 +8,11 @@ import { formatInZone } from "@/lib/time";
 import { requireWorkspace } from "@/lib/workspace";
 import { deleteEvent, removeStep, scheduleAll, scheduleStep, unscheduleStep, updateEvent } from "../actions";
 import { EventFields } from "../event-fields";
+import { HypePlan, type HypeRow } from "./hype-plan";
+import { aiCaptionsOn } from "@/lib/config";
+
+// Planning with AI can take up to a couple of minutes.
+export const maxDuration = 120;
 
 export const metadata = { title: "Event" };
 
@@ -32,7 +37,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const supabase = await createClient();
   const { data: event } = await supabase
     .from("events")
-    .select("id, name, starts_at, venue, description, flyer_url")
+    .select("id, name, starts_at, venue, description, flyer_url, audience, goal, vibe, assets, plan_trends")
     .eq("id", id)
     .eq("organization_id", org.id)
     .maybeSingle();
@@ -49,6 +54,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
       ORDER.indexOf(a.campaign_step as CampaignStep) - ORDER.indexOf(b.campaign_step as CampaignStep) ||
       (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""),
   );
+  const { data: hypeData } = await supabase
+    .from("hype_items")
+    .select("id, planned_for, platform, format, title, idea, visual, caption, purpose, status, post_id")
+    .eq("event_id", id)
+    .order("planned_for");
+  const hype = (hypeData ?? []) as (HypeRow & { post_id: string | null })[];
+  const hypeTitle = new Map(hype.filter((h) => h.post_id).map((h) => [h.post_id as string, h.title]));
   const tz = org.timezone;
   const soon = nowMs() + 2 * 60 * 1000;
   const note = (p: Post) => {
@@ -99,6 +111,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
         </p>
       )}
 
+      <HypePlan eventId={event.id} items={hype} trends={event.plan_trends} enabled={aiCaptionsOn()} timeZone={tz} />
+
       <section className="card stack-sm">
         <h2>Campaign posts</h2>
         {posts.length === 0 ? (
@@ -120,7 +134,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
                   <div className="step-body">
                     <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
                       <div className="item-body">
-                        <b>{STEP_LABEL[p.campaign_step as CampaignStep] ?? "Post"}</b>
+                        <b>{STEP_LABEL[p.campaign_step as CampaignStep] ?? hypeTitle.get(p.id) ?? "Post"}</b>
                         <span className="small muted">
                           {when ? formatInZone(when, tz) : "No time set"} ·{" "}
                           {done
@@ -215,6 +229,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
               time: start.time,
               venue: event.venue ?? "",
               description: event.description ?? "",
+              audience: event.audience ?? "",
+              goal: event.goal ?? "",
+              vibe: event.vibe ?? "",
+              assets: event.assets ?? "",
             }}
           />
           <p className="small muted">
