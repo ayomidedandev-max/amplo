@@ -12,6 +12,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
   const error = typeof params.error === "string" ? params.error : null;
   const next = typeof params.next === "string" ? params.next : undefined;
   const email = typeof params.email === "string" ? params.email : undefined;
+  const notice = typeof params.notice === "string" ? params.notice : null;
   if (passwordLoginOn()) {
     const signup = params.mode === "signup";
     const invite = next?.startsWith("/invite/");
@@ -23,7 +24,6 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
       const q = sp.toString();
       return `/login${q ? `?${q}` : ""}`;
     };
-    const notice = typeof params.notice === "string" ? params.notice : null;
     return (
       <main className="auth">
         <AuthDecor />
@@ -43,7 +43,12 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           </div>
           {error && <p className="notice error">{error}</p>}
           {notice === "reset" && <p className="notice success">Your password is set. Sign in with it.</p>}
+          {notice === "signed-out" && <p className="notice success">You&apos;re signed out. See you soon.</p>}
           <section className="card stack">
+            <PasswordForm key={signup ? "up" : "in"} mode={signup ? "signup" : "signin"} next={next} email={email} />
+            <div className="divider">
+              <span>or</span>
+            </div>
             <a
               className="button secondary block google"
               href={`/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`}
@@ -51,10 +56,6 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
               <GoogleLogo />
               Continue with Google
             </a>
-            <div className="divider">
-              <span>or with your email</span>
-            </div>
-            <PasswordForm key={signup ? "up" : "in"} mode={signup ? "signup" : "signin"} next={next} email={email} />
           </section>
           <p className="small muted" style={{ textAlign: "center" }}>
             {signup ? (
@@ -87,7 +88,12 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           </p>
         </div>
         {error && <p className="notice error">{error}</p>}
+        {notice === "signed-out" && <p className="notice success">You&apos;re signed out. See you soon.</p>}
         <section className="card stack">
+          <LoginForm next={next} email={email} />
+          <div className="divider">
+            <span>or</span>
+          </div>
           <a
             className="button secondary block google"
             href={`/auth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`}
@@ -95,10 +101,6 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
             <GoogleLogo />
             Continue with Google
           </a>
-          <div className="divider">
-            <span>or use your email</span>
-          </div>
-          <LoginForm next={next} email={email} />
         </section>
         <p className="small muted" style={{ textAlign: "center" }}>
           New here? The same link creates your account.

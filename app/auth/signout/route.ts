@@ -5,5 +5,5 @@ import { createClient } from "@/lib/supabase/server";
 export async function POST() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  return NextResponse.redirect(new URL("/", config.appUrl), 303);
+  return NextResponse.redirect(new URL("/login?notice=signed-out", config.appUrl), 303);
 }
