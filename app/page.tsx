@@ -22,7 +22,7 @@ import { getUser } from "@/lib/workspace";
 export const metadata = {
   title: { absolute: `${APP_NAME}: Write once. Post everywhere.` },
   description:
-    "Plan, schedule and publish to Instagram, Facebook, LinkedIn and TikTok from one place. Built for teams, priced in naira.",
+    "Plan, schedule and publish to Instagram, LinkedIn and TikTok from one place. Built for teams, priced in naira.",
 };
 
 const FEATURES = [
@@ -39,11 +39,13 @@ const FEATURES = [
   {
     icon: WandSparkles,
     title: "Campaign Studio+",
+    soon: true,
     body: "Tell it about your event and get a full content plan: Reels, graphics, polls and reminders, with what to make and a caption for each.",
   },
   {
     icon: Sparkles,
     title: "AI captions",
+    soon: true,
     body: "Stuck on words? Describe the vibe in a line and get a caption that fits your photo and your platforms.",
   },
   {
@@ -62,7 +64,7 @@ const STEPS = [
   { title: "Create your workspace", body: "Add your organization's name and logo. It takes a minute." },
   {
     title: "Connect your accounts",
-    body: "Link Instagram, Facebook, LinkedIn and TikTok with their official sign-in.",
+    body: "Link Instagram, LinkedIn and TikTok with their official sign-in.",
   },
   { title: "Plan, schedule, relax", body: "Write once, pick a time, and let Amplo post it for you." },
 ];
@@ -73,7 +75,7 @@ const PLANS = [
     price: "₦0",
     note: "For trying Amplo and small groups",
     items: [
-      "Post to Instagram, Facebook, LinkedIn and TikTok",
+      "Post to Instagram, LinkedIn and TikTok",
       "2 workspaces, 3 accounts in each",
       "You plus 2 teammates",
       "10 posts scheduled ahead at a time",
@@ -93,8 +95,8 @@ const PLANS = [
       "3 workspaces, 10 accounts in each",
       "Up to 10 teammates",
       "Unlimited scheduling and event campaigns",
-      "100 AI captions a month",
-      "5 Campaign Studio+ plans a month",
+      "100 AI captions a month (coming soon)",
+      "5 Campaign Studio+ plans a month (coming soon)",
       "10 GB media library",
       "Priority support",
     ],
@@ -108,8 +110,8 @@ const PLANS = [
       "Everything in Pro, plus:",
       "5 workspaces, 25 accounts in each",
       "Unlimited teammates",
-      "500 AI captions a month",
-      "20 Campaign Studio+ plans a month",
+      "500 AI captions a month (coming soon)",
+      "20 Campaign Studio+ plans a month (coming soon)",
       "Posting to X (coming soon)",
       "50 GB media library",
     ],
@@ -123,7 +125,7 @@ const FAQS = [
   },
   {
     q: "Which platforms can I post to?",
-    a: "Instagram, Facebook Pages, LinkedIn and TikTok today. Threads and YouTube Shorts are coming next, and X is available on the Team plan.",
+    a: "Instagram, LinkedIn profiles and TikTok. Facebook Pages, Threads and YouTube Shorts are planned next, and X is planned for the Team plan.",
   },
   {
     q: "Does it work on my phone?",
@@ -146,7 +148,7 @@ const FAQS = [
 /** The hero picture: a phone showing the week's posts, with two floating cards. */
 function HeroVisual() {
   const rows = [
-    { day: "Mon", time: "6:00 PM", title: "Save the date: Freshers' Night", p: ["instagram", "facebook"], s: "Posted" },
+    { day: "Mon", time: "6:00 PM", title: "Save the date: Freshers' Night", p: ["instagram", "linkedin"], s: "Posted" },
     { day: "Wed", time: "12:00 PM", title: "Meet the speakers", p: ["linkedin"], s: "Scheduled" },
     { day: "Fri", time: "9:00 AM", title: "One week to go", p: ["instagram", "tiktok"], s: "Scheduled" },
   ];
@@ -231,8 +233,8 @@ export default async function Landing() {
             <span className="site-eyebrow">Social media made simple for teams</span>
             <h1>Write once. Post everywhere.</h1>
             <p>
-              Plan, schedule and publish to Instagram, Facebook, LinkedIn and TikTok from one place. Bring your whole
-              team, plan entire event campaigns with AI, and pay in naira.
+              Plan, schedule and publish to Instagram, LinkedIn and TikTok from one place. Bring your whole team, plan
+              entire event campaigns with AI, and pay in naira.
             </p>
             <div className="site-hero-cta">
               <Link href="/login" className="button site-btn-light">
@@ -249,13 +251,13 @@ export default async function Landing() {
 
         <section className="site-platforms" aria-label="Supported platforms">
           <span className="site-platforms-label">Posts to</span>
-          {["instagram", "facebook", "linkedin", "tiktok"].map((p) => (
+          {["instagram", "linkedin", "tiktok"].map((p) => (
             <span key={p} className="site-platform">
               <PlatformBadge platform={p} size={26} />
               {p === "linkedin" ? "LinkedIn" : p === "tiktok" ? "TikTok" : p[0].toUpperCase() + p.slice(1)}
             </span>
           ))}
-          <span className="site-platform soon">Threads and YouTube Shorts coming soon</span>
+          <span className="site-platform soon">Facebook Pages, Threads and YouTube Shorts coming soon</span>
         </section>
 
         <section className="site-section" id="features">
@@ -269,7 +271,9 @@ export default async function Landing() {
                 <span className="site-feature-icon">
                   <f.icon aria-hidden="true" />
                 </span>
-                <h3>{f.title}</h3>
+                <h3>
+                  {f.title} {f.soon && <span className="site-soon">Coming soon</span>}
+                </h3>
                 <p>{f.body}</p>
               </article>
             ))}
@@ -278,7 +282,7 @@ export default async function Landing() {
 
         <section className="site-section site-studio" id="studio">
           <div className="site-studio-text">
-            <span className="site-eyebrow dark">New</span>
+            <span className="site-eyebrow dark">Coming soon</span>
             <h2>Campaign Studio+</h2>
             <p>
               Have an event coming up and no idea what to post? Tell Campaign Studio+ who it&apos;s for, what you want

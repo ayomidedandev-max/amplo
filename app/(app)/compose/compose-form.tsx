@@ -1,9 +1,9 @@
 "use client";
 
-import { PLATFORM_NAME, accountKind } from "@/lib/platforms";
+import { PLATFORM_NAME, accountHandle, accountKind } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Clock, Eye, EyeOff, FilePen, ImagePlus, Plus, Send, X, Zap, Images } from "lucide-react";
+import { Check, Clock, Eye, EyeOff, FilePen, ImagePlus, Plus, Send, X, Zap, Images } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
@@ -445,24 +445,33 @@ export function ComposeForm({
         <section className="card form">
           <fieldset className="account-picker">
             <legend>Post to</legend>
-            {accounts.map((a) => (
-              <label key={a.id} className="choice">
-                <input
-                  type="checkbox"
-                  name="accounts"
-                  value={a.id}
-                  checked={selected.includes(a.id)}
-                  onChange={(e) => setSelected((s) => (e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id)))}
-                />
-                <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={34} />
-                <span>
-                  {a.platform === "instagram" ? `@${a.username}` : a.username}
-                  <span className="hint" style={{ display: "block", lineHeight: 1.2 }}>
-                    {accountKind(a.platform)}
+            <div className="pick-row">
+              {accounts.map((a) => (
+                <label
+                  key={a.id}
+                  className="pick"
+                  title={`${accountHandle(a.platform, a.username)} (${accountKind(a.platform)})`}
+                >
+                  <input
+                    type="checkbox"
+                    name="accounts"
+                    value={a.id}
+                    checked={selected.includes(a.id)}
+                    onChange={(e) =>
+                      setSelected((s) => (e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id)))
+                    }
+                  />
+                  <span className="pick-face">
+                    <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={54} />
+                    <span className="pick-tick" aria-hidden="true">
+                      <Check />
+                    </span>
                   </span>
-                </span>
-              </label>
-            ))}
+                  <span className="pick-name">{accountHandle(a.platform, a.username)}</span>
+                  <span className="sr-only">{accountKind(a.platform)}</span>
+                </label>
+              ))}
+            </div>
           </fieldset>
 
           <div className="field">
@@ -772,24 +781,26 @@ export function ComposeForm({
             <p className="notice error">Stories can be up to 60 seconds. Trim the video or post it as a Reel.</p>
           )}
 
-          <fieldset className="radio-row">
+          <fieldset className="radio-row when-toggle">
             <legend>When</legend>
-            <label className="choice">
-              <input type="radio" name="when" value="now" checked={when === "now"} onChange={() => setWhen("now")} />
-              Post now
-              <Zap aria-hidden="true" />
-            </label>
-            <label className="choice">
-              <input
-                type="radio"
-                name="when"
-                value="later"
-                checked={when === "later"}
-                onChange={() => setWhen("later")}
-              />
-              Schedule
-              <Clock aria-hidden="true" />
-            </label>
+            <div className="when-track">
+              <label className="choice">
+                <input type="radio" name="when" value="now" checked={when === "now"} onChange={() => setWhen("now")} />
+                Post now
+                <Zap aria-hidden="true" />
+              </label>
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="when"
+                  value="later"
+                  checked={when === "later"}
+                  onChange={() => setWhen("later")}
+                />
+                Schedule
+                <Clock aria-hidden="true" />
+              </label>
+            </div>
           </fieldset>
           {when === "later" && (
             <SchedulePicker

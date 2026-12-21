@@ -426,200 +426,208 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             )}
           </section>
 
-          {drafts && drafts.length > 0 && (
-            <details className="card fold" id="drafts" open={params.msg === "draft" || undefined}>
-              <summary>
-                <h2>Drafts</h2>
-                <span className="pill">{drafts.length}</span>
-              </summary>
-              <ul className="list">
-                {(drafts as unknown as (Post & { updated_at: string; events: { name: string } | null })[]).map((p) => {
-                  const { day, time } = dayAndTime(p.updated_at ?? p.created_at, org.timezone);
-                  const ev = Array.isArray(p.events) ? p.events[0] : p.events;
-                  return (
+          <div className="fold-group">
+            {drafts && drafts.length > 0 && (
+              <details className="card fold" id="drafts" open={params.msg === "draft" || undefined}>
+                <summary>
+                  <h2>Drafts</h2>
+                  <span className="pill">{drafts.length}</span>
+                </summary>
+                <ul className="list">
+                  {(drafts as unknown as (Post & { updated_at: string; events: { name: string } | null })[]).map(
+                    (p) => {
+                      const { day, time } = dayAndTime(p.updated_at ?? p.created_at, org.timezone);
+                      const ev = Array.isArray(p.events) ? p.events[0] : p.events;
+                      return (
+                        <li key={p.id}>
+                          <span className="when-col">
+                            <b>{day}</b>
+                            <span className="muted">{time}</span>
+                          </span>
+                          {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
+                          <div className="item-body">
+                            <p className="caption">{p.caption || <i className="muted">No caption yet</i>}</p>
+                            <div className="meta">
+                              <span className="pill draft">Draft</span>
+                              {ev?.name && <span className="small muted">{ev.name}</span>}
+                              {p.scheduled_at && (
+                                <span className="small muted">
+                                  Planned for {dayAndTime(p.scheduled_at, org.timezone).day}
+                                </span>
+                              )}
+                              <span className="platform-list">
+                                {platforms(p).map((pl) => (
+                                  <span key={pl} className="platform-chip" title={PLATFORM_NAME[pl] ?? pl}>
+                                    <PlatformBadge platform={pl} size={18} />
+                                    <span className="sr-only">{PLATFORM_NAME[pl] ?? pl}</span>
+                                  </span>
+                                ))}
+                              </span>
+                            </div>
+                            <div className="item-actions">
+                              <Link href={`/compose?edit=${p.id}`} className="button secondary small">
+                                Continue
+                                <Pencil aria-hidden="true" />
+                              </Link>
+                              <form action={deletePost}>
+                                <input type="hidden" name="post_id" value={p.id} />
+                                <button type="submit" className="ghost small" aria-label="Delete this draft">
+                                  Delete
+                                  <X aria-hidden="true" />
+                                </button>
+                              </form>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    },
+                  )}
+                </ul>
+              </details>
+            )}
+
+            {!recent || recent.length === 0 ? (
+              <section className="card">
+                <div className="card-head">
+                  <h2>Recent posts</h2>
+                </div>
+                <EmptyState tone="coral">
+                  Nothing posted yet. Your first post is just a tap away!{" "}
+                  {hasAccounts ? (
+                    <Link href="/compose">Write your first post</Link>
+                  ) : (
+                    "Connect an account to get going."
+                  )}
+                </EmptyState>
+              </section>
+            ) : (
+              // Folded by default so Home stays short; tap "Show" to open it, like Recently deleted
+              <details className="card fold">
+                <summary>
+                  <h2>Recent posts</h2>
+                  <span className="pill">{recent.length}</span>
+                </summary>
+                <ul className="list">
+                  {(recent as unknown as Post[]).map((p) => {
+                    const { day, time } = dayAndTime(p.published_at ?? p.created_at, org.timezone);
+                    const link = p.post_variants.find((v) => v.permalink)?.permalink;
+                    return (
+                      <li key={p.id}>
+                        <span className="when-col">
+                          <b>{day}</b>
+                          <span className="muted">{time}</span>
+                        </span>
+                        {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
+                        <div className="item-body">
+                          <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
+                          <div className="meta">
+                            {removedOnPlatform(p) ? (
+                              <span className="pill failed">Deleted on Instagram</span>
+                            ) : (
+                              <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+                            )}
+                            {formatPill(p)}
+                            <span className="platform-list">
+                              {platforms(p).map((pl) => (
+                                <span key={pl} className="platform-chip" title={PLATFORM_NAME[pl] ?? pl}>
+                                  <PlatformBadge platform={pl} size={18} />
+                                  <span className="sr-only">{PLATFORM_NAME[pl] ?? pl}</span>
+                                </span>
+                              ))}
+                            </span>
+                            {link && !removedOnPlatform(p) && (
+                              <a href={link} target="_blank" rel="noreferrer" className="button secondary small">
+                                View post
+                                <ExternalLink aria-hidden="true" />
+                              </a>
+                            )}
+                            {removedOnPlatform(p) && <PostAgainButton id={p.id} />}
+                          </div>
+                        </div>
+                        <PostMenu id={p.id} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            )}
+
+            {deleted && deleted.length > 0 && (
+              <details className="card fold">
+                <summary>
+                  <h2>Recently deleted</h2>
+                  <span className="pill">{deleted.length}</span>
+                </summary>
+                <p className="small muted">Posts here are removed from {APP_NAME} for good after 7 days.</p>
+                <ul className="list">
+                  {(deleted as unknown as Post[]).map((p) => (
                     <li key={p.id}>
-                      <span className="when-col">
-                        <b>{day}</b>
-                        <span className="muted">{time}</span>
-                      </span>
                       {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                       <div className="item-body">
-                        <p className="caption">{p.caption || <i className="muted">No caption yet</i>}</p>
+                        <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
                         <div className="meta">
-                          <span className="pill draft">Draft</span>
-                          {ev?.name && <span className="small muted">{ev.name}</span>}
-                          {p.scheduled_at && (
-                            <span className="small muted">
-                              Planned for {dayAndTime(p.scheduled_at, org.timezone).day}
-                            </span>
-                          )}
-                          <span className="platform-list">
-                            {platforms(p).map((pl) => (
-                              <span key={pl} className="platform-chip" title={PLATFORM_NAME[pl] ?? pl}>
-                                <PlatformBadge platform={pl} size={18} />
-                                <span className="sr-only">{PLATFORM_NAME[pl] ?? pl}</span>
-                              </span>
-                            ))}
+                          <span className="pill failed">
+                            {p.deleted_reason === "platform" ? "Deleted on Instagram" : `Deleted in ${APP_NAME}`}
                           </span>
+                          <span>{daysLeft(p.deleted_at!)}</span>
                         </div>
-                        <div className="item-actions">
-                          <Link href={`/compose?edit=${p.id}`} className="button secondary small">
-                            Continue
-                            <Pencil aria-hidden="true" />
-                          </Link>
-                          <form action={deletePost}>
+                        <div className="row-start">
+                          <form action={restorePost}>
                             <input type="hidden" name="post_id" value={p.id} />
-                            <button type="submit" className="ghost small" aria-label="Delete this draft">
-                              Delete
-                              <X aria-hidden="true" />
+                            <button type="submit" className="secondary small">
+                              Restore
+                              <Undo2 aria-hidden="true" />
+                            </button>
+                          </form>
+                          {p.media.length > 0 && <PostAgainButton id={p.id} />}
+                          <form action={deletePostNow}>
+                            <input type="hidden" name="post_id" value={p.id} />
+                            <button type="submit" className="ghost small">
+                              Delete now
                             </button>
                           </form>
                         </div>
                       </div>
                     </li>
-                  );
-                })}
-              </ul>
-            </details>
-          )}
+                  ))}
+                </ul>
+              </details>
+            )}
 
-          {!recent || recent.length === 0 ? (
-            <section className="card">
-              <div className="card-head">
-                <h2>Recent posts</h2>
-              </div>
-              <EmptyState tone="coral">
-                Nothing posted yet. Your first post is just a tap away!{" "}
-                {hasAccounts ? <Link href="/compose">Write your first post</Link> : "Connect an account to get going."}
-              </EmptyState>
-            </section>
-          ) : (
-            // Folded by default so Home stays short; tap "Show" to open it, like Recently deleted
-            <details className="card fold">
-              <summary>
-                <h2>Recent posts</h2>
-                <span className="pill">{recent.length}</span>
-              </summary>
-              <ul className="list">
-                {(recent as unknown as Post[]).map((p) => {
-                  const { day, time } = dayAndTime(p.published_at ?? p.created_at, org.timezone);
-                  const link = p.post_variants.find((v) => v.permalink)?.permalink;
-                  return (
+            {archived && archived.length > 0 && (
+              <details className="card fold">
+                <summary>
+                  <h2>Archived</h2>
+                  <span className="pill">{archived.length}</span>
+                </summary>
+                <ul className="list">
+                  {(archived as unknown as Post[]).map((p) => (
                     <li key={p.id}>
-                      <span className="when-col">
-                        <b>{day}</b>
-                        <span className="muted">{time}</span>
-                      </span>
                       {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                       <div className="item-body">
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
-                        <div className="meta">
-                          {removedOnPlatform(p) ? (
-                            <span className="pill failed">Deleted on Instagram</span>
-                          ) : (
-                            <span className={`pill ${p.status}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
-                          )}
-                          {formatPill(p)}
-                          <span className="platform-list">
-                            {platforms(p).map((pl) => (
-                              <span key={pl} className="platform-chip" title={PLATFORM_NAME[pl] ?? pl}>
-                                <PlatformBadge platform={pl} size={18} />
-                                <span className="sr-only">{PLATFORM_NAME[pl] ?? pl}</span>
-                              </span>
-                            ))}
-                          </span>
-                          {link && !removedOnPlatform(p) && (
-                            <a href={link} target="_blank" rel="noreferrer" className="button secondary small">
-                              View post
-                              <ExternalLink aria-hidden="true" />
-                            </a>
-                          )}
-                          {removedOnPlatform(p) && <PostAgainButton id={p.id} />}
+                        <div className="row-start">
+                          <form action={unarchivePost}>
+                            <input type="hidden" name="post_id" value={p.id} />
+                            <button type="submit" className="secondary small">
+                              Move back to Recent
+                              <ArchiveRestore aria-hidden="true" />
+                            </button>
+                          </form>
+                          <form action={deletePost}>
+                            <input type="hidden" name="post_id" value={p.id} />
+                            <button type="submit" className="ghost small">
+                              Delete
+                            </button>
+                          </form>
                         </div>
                       </div>
-                      <PostMenu id={p.id} />
                     </li>
-                  );
-                })}
-              </ul>
-            </details>
-          )}
-
-          {deleted && deleted.length > 0 && (
-            <details className="card fold">
-              <summary>
-                <h2>Recently deleted</h2>
-                <span className="pill">{deleted.length}</span>
-              </summary>
-              <p className="small muted">Posts here are removed from {APP_NAME} for good after 7 days.</p>
-              <ul className="list">
-                {(deleted as unknown as Post[]).map((p) => (
-                  <li key={p.id}>
-                    {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
-                    <div className="item-body">
-                      <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
-                      <div className="meta">
-                        <span className="pill failed">
-                          {p.deleted_reason === "platform" ? "Deleted on Instagram" : `Deleted in ${APP_NAME}`}
-                        </span>
-                        <span>{daysLeft(p.deleted_at!)}</span>
-                      </div>
-                      <div className="row-start">
-                        <form action={restorePost}>
-                          <input type="hidden" name="post_id" value={p.id} />
-                          <button type="submit" className="secondary small">
-                            Restore
-                            <Undo2 aria-hidden="true" />
-                          </button>
-                        </form>
-                        {p.media.length > 0 && <PostAgainButton id={p.id} />}
-                        <form action={deletePostNow}>
-                          <input type="hidden" name="post_id" value={p.id} />
-                          <button type="submit" className="ghost small">
-                            Delete now
-                          </button>
-                        </form>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-
-          {archived && archived.length > 0 && (
-            <details className="card fold">
-              <summary>
-                <h2>Archived</h2>
-                <span className="pill">{archived.length}</span>
-              </summary>
-              <ul className="list">
-                {(archived as unknown as Post[]).map((p) => (
-                  <li key={p.id}>
-                    {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
-                    <div className="item-body">
-                      <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
-                      <div className="row-start">
-                        <form action={unarchivePost}>
-                          <input type="hidden" name="post_id" value={p.id} />
-                          <button type="submit" className="secondary small">
-                            Move back to Recent
-                            <ArchiveRestore aria-hidden="true" />
-                          </button>
-                        </form>
-                        <form action={deletePost}>
-                          <input type="hidden" name="post_id" value={p.id} />
-                          <button type="submit" className="ghost small">
-                            Delete
-                          </button>
-                        </form>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
         </div>
 
         <div className="stack">
@@ -654,7 +662,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
             ) : (
               <>
                 <p className="small muted">
-                  Turn one event into a full run of posts: announcement, countdown, day-of and recap.
+                  Add an event and keep all its posts together, from the first teaser to the thank-you.
                 </p>
                 <Link href="/events/new" className="button secondary small" style={{ justifySelf: "start" }}>
                   Plan an event <CalendarPlus aria-hidden="true" />
