@@ -54,7 +54,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       .eq("id", editId)
       .eq("organization_id", org.id)
       .maybeSingle();
-    if (!post || post.deleted_at || !["scheduled", "draft"].includes(post.status)) {
+    if (!post || post.deleted_at || !["scheduled", "draft", "failed"].includes(post.status)) {
       return (
         <div className="page">
           <h1>Edit post</h1>
@@ -90,6 +90,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       ),
       eventId: post.event_id,
       isDraft: post.status === "draft",
+      isFailed: post.status === "failed",
       format: post.format as "feed" | "reel" | "story",
       collaborators: (post.collaborators as string[]) ?? [],
       tiktokSettings: (post.tiktok_settings as TikTokInitial) ?? null,

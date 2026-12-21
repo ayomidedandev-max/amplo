@@ -244,6 +244,11 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
               {err && <p className="small attention-error">{err}</p>}
               <div className="item-actions">
                 {allFailed && (
+                  <Link href={`/compose?edit=${p.id}`} className="button secondary small">
+                    Fix <Pencil aria-hidden="true" />
+                  </Link>
+                )}
+                {allFailed && (
                   <form action={postAgain}>
                     <input type="hidden" name="post_id" value={p.id} />
                     <button type="submit" className="secondary small">

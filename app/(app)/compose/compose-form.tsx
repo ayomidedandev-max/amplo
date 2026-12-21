@@ -61,6 +61,8 @@ export type ComposeInitial = {
   format?: "feed" | "reel" | "story";
   eventId?: string | null;
   isDraft?: boolean;
+  /** A post that failed everywhere, opened to fix and post again. */
+  isFailed?: boolean;
 };
 /** Photos or a video picked in the Library ("Use in a post"). */
 export type LibraryPick = {
@@ -386,7 +388,15 @@ export function ComposeForm({
   return (
     <form action={action} className="page compose-page">
       <div className="page-head">
-        <h1>{initial ? (initial.isDraft ? "Edit draft" : "Edit scheduled post") : "New post"}</h1>
+        <h1>
+          {initial
+            ? initial.isFailed
+              ? "Fix and post again"
+              : initial.isDraft
+                ? "Edit draft"
+                : "Edit scheduled post"
+            : "New post"}
+        </h1>
         <Link
           href={(initial?.eventId ?? newEventId) ? `/events/${initial?.eventId ?? newEventId}` : "/home"}
           className="button ghost desktop-only"
@@ -623,10 +633,10 @@ export function ComposeForm({
                       <b>Your profile and feed</b>
                       <span className="hint">
                         {video
-                          ? "Posted as a Reel. It stays on your profile."
+                          ? "A Reel on your profile."
                           : photos.length > 1
-                            ? `Posted as one carousel people swipe through (${photos.length} photos). It stays on your profile.`
-                            : "Posted as a normal photo post. It stays on your profile."}
+                            ? `A swipeable post of ${photos.length} photos.`
+                            : "A photo post on your profile."}
                       </span>
                     </span>
                   </label>
@@ -640,13 +650,13 @@ export function ComposeForm({
                         onChange={(e) => setAlsoStory(e.target.checked)}
                       />
                       <span>
-                        <b>Share a copy to my Story too</b>
+                        <b>Also add to my Story</b>
                         <span className="hint" style={{ display: "block" }}>
                           {video
-                            ? "The same video also goes to your Story (if it's 60 seconds or shorter)."
+                            ? "Videos up to 60 seconds."
                             : photos.length > 1
-                              ? "The first photo also goes to your Story, made tall to fit."
-                              : "The photo also goes to your Story, made tall to fit."}
+                              ? "Uses the first photo."
+                              : "Uses the same photo."}
                         </span>
                       </span>
                     </label>
@@ -655,10 +665,7 @@ export function ComposeForm({
                     <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
                     <span>
                       <b>Story only</b>
-                      <span className="hint">
-                        Disappears after 24 hours and doesn&apos;t appear on your profile.
-                        {photos.length > 1 ? " Each photo becomes its own Story frame, in order." : ""}
-                      </span>
+                      <span className="hint">Gone after 24 hours. Not on your profile.</span>
                     </span>
                   </label>
                 </fieldset>
@@ -666,21 +673,19 @@ export function ComposeForm({
 
               {isStory && (
                 <p className="hint" style={{ marginTop: -8 }}>
-                  Stories don&apos;t show a caption, and stickers, music and links can&apos;t be added from other apps.
-                  LinkedIn has no Stories, so it gets a normal post.
+                  No caption, stickers or music on Stories posted from other apps.
                 </p>
               )}
               {video && !isStory && (
                 <p className="hint" style={{ marginTop: -8 }}>
-                  Reels look best tall (9:16). Instagram takes a few minutes to process videos, so it may go live a
-                  little after you post. You&apos;ll get a notification.
+                  Best tall (9:16). May take a few minutes to go live.
                 </p>
               )}
 
               {!isStory && (
                 <UsernameChips
                   label="Collaborators"
-                  hint="Up to 3 people or brands who co-own the post. It shows on their profile too, once they accept the invite in Instagram."
+                  hint="The post also shows on their profile once they accept."
                   name="collaborators"
                   max={3}
                   value={collaborators}
@@ -690,11 +695,7 @@ export function ComposeForm({
               )}
               <UsernameChips
                 label="Tag people"
-                hint={
-                  video
-                    ? "They're tagged on the video and get a notification."
-                    : "They're tagged on the first photo and get a notification. To mention someone in the text instead, type @username in the caption."
-                }
+                hint={video ? "Tagged on the video." : "Tagged on the first photo."}
                 name="user_tags"
                 max={20}
                 value={peopleTags}
@@ -704,7 +705,7 @@ export function ComposeForm({
             </PlatformSection>
           )}
           {tiktokAccount && (
-            <PlatformSection platform="tiktok" title="TikTok settings" summary="Choose who can see it" defaultOpen>
+            <PlatformSection platform="tiktok" title="TikTok settings" summary="Choose who can see it">
               <TikTokPanel
                 accountId={tiktokAccount}
                 hasVideo={!!video}

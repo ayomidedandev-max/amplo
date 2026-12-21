@@ -159,24 +159,17 @@ export async function publishVariant(variantId: string, ctxIn?: PostContext): Pr
     }
 
     const accessToken = decrypt(account.access_token_encrypted);
-    // A mistyped or private username can make Instagram refuse the whole post. If that happens,
-    // post it anyway without the tags rather than not at all.
+    // A mistyped or private username makes Instagram refuse the post. Say so plainly, so it can be fixed and retried.
     const hasTags = tagging.tags.length > 0 || tagging.collaborators.length > 0;
-    const noTags = { collaborators: [], tags: [] };
-    const tagProblem = (e: unknown) =>
-      hasTags && e instanceof MetaError && /user|tag|collaborat|username/i.test(e.message);
     const withTagFallback = async <T>(run: (t: typeof tagging) => Promise<T>): Promise<T> => {
       try {
         return await run(tagging);
       } catch (e) {
-        if (!tagProblem(e)) throw e;
-        console.warn("Instagram refused the tags; posting without them", (e as MetaError).details);
-        await admin.from("publish_attempts").insert({
-          post_variant_id: v.id,
-          ok: false,
-          error: { message: `Tags or collaborators refused, retried without them: ${(e as Error).message}` },
-        });
-        return await run(noTags);
+        if (hasTags && e instanceof MetaError && /user|tag|collaborat|username/i.test(e.message))
+          throw new Error(
+            "Instagram couldn't tag one of the usernames. Check the spelling in Tag people or Collaborators, then try again.",
+          );
+        throw e;
       }
     };
     if (!isLinkedIn && video) {

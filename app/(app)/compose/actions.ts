@@ -373,7 +373,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
         updated_at: new Date().toISOString(),
       })
       .eq("id", editId)
-      .in("status", ["scheduled", "draft"])
+      .in("status", ["scheduled", "draft", "failed"])
       .select("id");
     if (!updated || updated.length === 0) {
       return {
