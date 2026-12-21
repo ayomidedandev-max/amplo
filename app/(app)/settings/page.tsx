@@ -91,6 +91,10 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         <h1>Settings</h1>
       </div>
       {error && <p className="notice error">{error}</p>}
+      {params.msg === "removed" && <p className="notice success">Account removed from this workspace.</p>}
+      {params.msg === "remove-failed" && (
+        <p className="notice error">That account couldn&apos;t be removed just now. Please try again.</p>
+      )}
 
       <section className="card stack">
         <div className="card-head">

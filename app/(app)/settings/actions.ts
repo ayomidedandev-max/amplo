@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -25,14 +26,20 @@ export async function disconnectAccount(formData: FormData) {
 export async function removeAccount(formData: FormData) {
   const { org } = await requireWorkspace();
   if (org.role !== "admin") return;
-  await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("social_accounts")
     .update({ status: "removed", access_token_encrypted: "revoked", updated_at: new Date().toISOString() })
     .eq("id", String(formData.get("account_id") || ""))
     .eq("organization_id", org.id)
-    .eq("status", "disconnected");
+    .eq("status", "disconnected")
+    .select("id");
   revalidatePath("/settings");
   revalidatePath("/home");
+  if (error || !data?.length) {
+    if (error) console.error("[settings] remove account:", error.message);
+    redirect("/settings?msg=remove-failed");
+  }
+  redirect("/settings?msg=removed");
 }
 
 /** Deletes a saved hashtag set. */
