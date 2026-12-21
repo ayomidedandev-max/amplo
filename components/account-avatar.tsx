@@ -1,7 +1,10 @@
 // A connected account's picture with a small platform badge at the bottom-right.
 
+import { useId } from "react";
 import { Plus } from "lucide-react";
 export function PlatformBadge({ platform, size = 20 }: { platform: string; size?: number }) {
+  // Own id per badge: a gradient borrowed from a badge that is hidden would not draw.
+  const gradient = `ig-${useId().replace(/[^\w-]/g, "")}`;
   if (platform === "linkedin")
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="LinkedIn" role="img">
@@ -28,14 +31,14 @@ export function PlatformBadge({ platform, size = 20 }: { platform: string; size?
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" className="platform-badge" aria-label="Instagram" role="img">
         <defs>
-          <linearGradient id="ig-badge" x1="0" y1="1" x2="1" y2="0">
+          <linearGradient id={gradient} x1="0" y1="1" x2="1" y2="0">
             <stop offset="0" stopColor="#FEDA75" />
             <stop offset="0.35" stopColor="#FA7E1E" />
             <stop offset="0.6" stopColor="#D62976" />
             <stop offset="1" stopColor="#4F5BD5" />
           </linearGradient>
         </defs>
-        <rect width="24" height="24" rx="6" fill="url(#ig-badge)" />
+        <rect width="24" height="24" rx="6" fill={`url(#${gradient})`} />
         <rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" strokeWidth="1.8" />
         <circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" strokeWidth="1.8" />
         <circle cx="16.3" cy="7.7" r="1.1" fill="#fff" />

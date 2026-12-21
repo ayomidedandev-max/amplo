@@ -3,7 +3,21 @@
 import { PLATFORM_NAME, accountHandle, accountKind } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
-import { Check, Clock, Eye, EyeOff, FilePen, ImagePlus, Plus, Send, X, Zap, Images } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Clock,
+  Eye,
+  EyeOff,
+  FilePen,
+  ImagePlus,
+  Plus,
+  Send,
+  X,
+  Zap,
+  Images,
+} from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
@@ -17,6 +31,7 @@ import { CaptionAI } from "./caption-ai";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { PlatformSection } from "./platform-section";
+import { STEP_NAMES, StepBar, useSteps, type Step } from "./steps";
 import { FacebookPreview, LinkedInPreview, TikTokPreview } from "./platform-previews";
 import { PlatformCaptions, type PerPlatform } from "./platform-captions";
 import { CAPTION_LIMIT, PLATFORM_ORDER, captionFor } from "@/lib/captions";
@@ -197,6 +212,24 @@ export function ComposeForm({
   const toInstagram = accounts.some((a) => a.platform === "instagram" && selected.includes(a.id));
   const tiktokAccount = accounts.find((a) => a.platform === "tiktok" && selected.includes(a.id))?.id;
   const storyTooLong = isStory && !!video && video.duration > 60;
+  const mediaNeeded = !hasMedia && needsPhoto;
+  const {
+    step,
+    back,
+    error: stepError,
+    go: goStep,
+    top,
+  } = useSteps((leaving) => {
+    if (leaving === 1 && selected.length === 0) return "Pick at least one account to post to.";
+    if (leaving === 1 && mediaNeeded)
+      return `${toInstagram ? "Instagram" : "TikTok"} needs a photo or video. Add one to continue.`;
+    if (leaving === 2 && over) return "Your caption is too long for one of the platforms. Shorten it to continue.";
+    return null;
+  });
+  const go = (to: Step) => {
+    setShowPreview(false);
+    goStep(to);
+  };
   const current = photos[Math.min(slide, Math.max(0, photos.length - 1))];
 
   const update = (id: string, patch: Partial<Photo>) =>
@@ -420,7 +453,12 @@ export function ComposeForm({
   }
 
   return (
-    <form action={action} className="page compose-page">
+    <form
+      action={action}
+      className={`page compose-page${showPreview ? " previewing" : ""}`}
+      data-step={step}
+      data-back={back || undefined}
+    >
       <div className="page-head">
         <h1>
           {initial
@@ -437,381 +475,412 @@ export function ComposeForm({
         >
           Cancel
         </Link>
+        <button type="button" className="secondary small phone-preview" onClick={() => setShowPreview((v) => !v)}>
+          {showPreview ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          {showPreview ? "Keep editing" : "Preview"}
+        </button>
+      </div>
+      <div ref={top} tabIndex={-1} className="step-top" aria-label={`Step ${step} of 3: ${STEP_NAMES[step]}`}>
+        <StepBar step={step} go={go} />
       </div>
 
       {initial && <input type="hidden" name="edit_post_id" value={initial.postId} />}
       {!initial && newEventId && <input type="hidden" name="event_id" value={newEventId} />}
       <div className="compose-grid">
         <section className="card form">
-          <fieldset className="account-picker">
-            <legend>Post to</legend>
-            <div className="pick-row">
-              {accounts.map((a) => (
-                <label
-                  key={a.id}
-                  className="pick"
-                  title={`${accountHandle(a.platform, a.username)} (${accountKind(a.platform)})`}
-                >
-                  <input
-                    type="checkbox"
-                    name="accounts"
-                    value={a.id}
-                    checked={selected.includes(a.id)}
-                    onChange={(e) =>
-                      setSelected((s) => (e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id)))
-                    }
-                  />
-                  <span className="pick-face">
-                    <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={54} />
-                    <span className="pick-tick" aria-hidden="true">
-                      <Check />
+          <div className="compose-step step-1">
+            <fieldset className="account-picker">
+              <legend>Post to</legend>
+              <div className="pick-row">
+                {accounts.map((a) => (
+                  <label
+                    key={a.id}
+                    className="pick"
+                    title={`${accountHandle(a.platform, a.username)} (${accountKind(a.platform)})`}
+                  >
+                    <input
+                      type="checkbox"
+                      name="accounts"
+                      value={a.id}
+                      checked={selected.includes(a.id)}
+                      onChange={(e) =>
+                        setSelected((s) => (e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id)))
+                      }
+                    />
+                    <span className="pick-face">
+                      <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={54} />
+                      <span className="pick-tick" aria-hidden="true">
+                        <Check />
+                      </span>
                     </span>
-                  </span>
-                  <span className="pick-name">{accountHandle(a.platform, a.username)}</span>
-                  <span className="sr-only">{accountKind(a.platform)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="field">
-            <span className="row">
-              {video ? "Video" : "Photos or video"}
-              <span className="hint">
-                {video
-                  ? video.duration
-                    ? fmtDuration(video.duration)
-                    : ""
-                  : photos.length > 0
-                    ? `${photos.length} of ${MAX_PHOTOS}`
-                    : `Up to ${MAX_PHOTOS} photos, or 1 video`}
-              </span>
-            </span>
-            {!video && photos.length === 0 && !initial && (
-              <Link href="/library" className="small library-link">
-                <Images aria-hidden="true" /> Pick from your Library
-              </Link>
-            )}
-            {video ? (
-              <div className="video-tile">
-                <video src={video.url} muted playsInline controls preload="metadata" />
-                {video.upload.state === "uploading" && (
-                  <div className="flyer-bar" aria-label={`Uploading ${video.upload.progress}%`}>
-                    <span style={{ width: `${video.upload.progress}%` }} />
-                  </div>
-                )}
-                <button type="button" className="flyer-x" aria-label="Remove video" onClick={removeVideo}>
-                  <X aria-hidden="true" />
-                </button>
-                {video.upload.state === "error" && <p className="notice error">{video.upload.message}</p>}
+                    <span className="pick-name">{accountHandle(a.platform, a.username)}</span>
+                    <span className="sr-only">{accountKind(a.platform)}</span>
+                  </label>
+                ))}
               </div>
-            ) : photos.length === 0 ? (
-              <label className="dropzone">
-                <input
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
-                  aria-label="Choose photos or a video"
-                  onChange={(e) => {
-                    addPhotos(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-                <ImagePlus aria-hidden="true" />
-                <b style={{ color: "var(--text)" }}>Choose photos or a video</b>
-                <span>From your computer, or your gallery or camera on a phone</span>
-                <span className="hint">Photos: JPG, PNG or WebP · Video: MP4 or MOV · up to 50 MB each</span>
-              </label>
-            ) : (
-              <PhotoGrid
-                photos={photos}
-                onReorder={setPhotos}
-                onRemove={removePhoto}
-                onSelect={(i) => {
-                  setSlide(i);
-                  setShowPreview(true);
-                }}
-                addTile={
-                  photos.length < MAX_PHOTOS ? (
-                    <label className="photo-tile add">
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/jpeg,image/png,image/webp"
-                        aria-label="Add more photos"
-                        onChange={(e) => {
-                          addPhotos(e.target.files);
-                          e.target.value = "";
-                        }}
-                      />
-                      <Plus aria-hidden="true" />
-                      <span>Add</span>
-                    </label>
-                  ) : null
-                }
-              />
-            )}
-            {photos.map((p) =>
-              p.upload.state === "done" ? (
-                <input key={p.id} type="hidden" name="upload_path" value={p.upload.path} />
-              ) : null,
-            )}
-            {video?.upload.state === "done" && (
-              <>
-                <input type="hidden" name="video_path" value={video.upload.path} />
-                <input
-                  type="hidden"
-                  name="video_meta"
-                  value={JSON.stringify({ duration: video.duration, width: video.width, height: video.height })}
-                />
-              </>
-            )}
-            {photos.some((p) => p.upload.state === "error") && (
-              <p className="notice error">Some photos didn&apos;t upload. Remove them with the ✕ and try again.</p>
-            )}
-            {pickError && <p className="notice error">{pickError}</p>}
-            {photos.length > 1 && (
-              <p className="hint">
-                The first photo is the cover, and the others take its shape (Instagram&apos;s rule).
-              </p>
-            )}
-            {outOfRange && (
-              <fieldset className="radio-row fit-choice">
-                <legend>
-                  {isStory
-                    ? "Stories are tall (9:16) and this photo isn't. How should it fit?"
-                    : `${photos.length > 1 ? "The first photo" : "This photo"} is ${
-                        first!.ratio! < MIN_RATIO ? "taller" : "wider"
-                      } than Instagram allows. How should it fit?`}
-                </legend>
-                <label className="choice">
-                  <input
-                    type="radio"
-                    name="fit"
-                    value="crop"
-                    checked={fit === "crop"}
-                    onChange={() => setFit("crop")}
-                  />
-                  Crop to fit
-                </label>
-                <label className="choice">
-                  <input type="radio" name="fit" value="fit" checked={fit === "fit"} onChange={() => setFit("fit")} />
-                  Keep whole photo
-                </label>
-              </fieldset>
-            )}
-            {photos.length > 1 && !outOfRange && <input type="hidden" name="fit" value={fit} />}
-            {photos.length > 1 && !outOfRange && (
-              <fieldset className="radio-row fit-choice">
-                <legend>If another photo is a different shape:</legend>
-                <label className="choice">
-                  <input type="radio" name="fit_ui" checked={fit === "crop"} onChange={() => setFit("crop")} />
-                  Crop it
-                </label>
-                <label className="choice">
-                  <input type="radio" name="fit_ui" checked={fit === "fit"} onChange={() => setFit("fit")} />
-                  Keep it whole
-                </label>
-              </fieldset>
-            )}
-          </div>
+            </fieldset>
 
-          <div className="field">
-            <label htmlFor="caption" className="row">
-              Caption
-              <span className={`counter${fullCaption.length > mainLimit ? " over" : ""}`}>
-                {fullCaption.length.toLocaleString("en")} / {mainLimit.toLocaleString("en")}
+            <div className="field">
+              <span className="row">
+                {video ? "Video" : "Photos or video"}
+                <span className="hint">
+                  {video
+                    ? video.duration
+                      ? fmtDuration(video.duration)
+                      : ""
+                    : photos.length > 0
+                      ? `${photos.length} of ${MAX_PHOTOS}`
+                      : `Up to ${MAX_PHOTOS} photos, or 1 video`}
+                </span>
               </span>
-            </label>
-            <div className="caption-box">
-              <textarea
-                id="caption"
-                name="caption"
-                rows={6}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="What do you want to say?"
-              />
-              <CaptionAI
-                enabled={aiCaptions}
-                current={caption}
-                platforms={accounts.filter((a) => selected.includes(a.id)).map((a) => a.platform)}
-                imageUrl={photos[0]?.url ?? null}
-                onCaption={setCaption}
-              />
-            </div>
-          </div>
-
-          <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
-
-          {selectedPlatforms.length > 1 && (
-            <PlatformCaptions
-              platforms={selectedPlatforms}
-              main={caption}
-              tags={tags}
-              on={perOn}
-              setOn={setPerOn}
-              value={perPlatform}
-              setValue={setPerPlatform}
-              tab={captionTab}
-              setTab={setCaptionTab}
-            />
-          )}
-
-          <input
-            type="hidden"
-            name="format"
-            value={video ? (toInstagram && isStory ? "story" : "reel") : toInstagram && isStory ? "story" : "feed"}
-          />
-          {toInstagram && (
-            <PlatformSection
-              platform="instagram"
-              title="Instagram settings"
-              summary={[
-                isStory ? "Story" : video ? "Reel" : photos.length > 1 ? "Carousel" : "Feed post",
-                collaborators.length
-                  ? `${collaborators.length} collaborator${collaborators.length > 1 ? "s" : ""}`
-                  : "",
-                peopleTags.length ? `${peopleTags.length} tagged` : "",
-                alsoStory && !isStory ? "also to Story" : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              {(hasMedia || isStory) && (
-                <fieldset className="ig-where">
-                  <legend>Where should it go on Instagram?</legend>
-                  <label className={`ig-where-option${!isStory ? " picked" : ""}`}>
+              {!video && photos.length === 0 && !initial && (
+                <Link href="/library" className="small library-link">
+                  <Images aria-hidden="true" /> Pick from your Library
+                </Link>
+              )}
+              {video ? (
+                <div className="video-tile">
+                  <video src={video.url} muted playsInline controls preload="metadata" />
+                  {video.upload.state === "uploading" && (
+                    <div className="flyer-bar" aria-label={`Uploading ${video.upload.progress}%`}>
+                      <span style={{ width: `${video.upload.progress}%` }} />
+                    </div>
+                  )}
+                  <button type="button" className="flyer-x" aria-label="Remove video" onClick={removeVideo}>
+                    <X aria-hidden="true" />
+                  </button>
+                  {video.upload.state === "error" && <p className="notice error">{video.upload.message}</p>}
+                </div>
+              ) : photos.length === 0 ? (
+                <label className="dropzone">
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
+                    aria-label="Choose photos or a video"
+                    onChange={(e) => {
+                      addPhotos(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <ImagePlus aria-hidden="true" />
+                  <b style={{ color: "var(--text)" }}>Choose photos or a video</b>
+                  <span>From your computer, or your gallery or camera on a phone</span>
+                  <span className="hint">Photos: JPG, PNG or WebP · Video: MP4 or MOV · up to 50 MB each</span>
+                </label>
+              ) : (
+                <PhotoGrid
+                  photos={photos}
+                  onReorder={setPhotos}
+                  onRemove={removePhoto}
+                  onSelect={(i) => {
+                    setSlide(i);
+                    setShowPreview(true);
+                  }}
+                  addTile={
+                    photos.length < MAX_PHOTOS ? (
+                      <label className="photo-tile add">
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/webp"
+                          aria-label="Add more photos"
+                          onChange={(e) => {
+                            addPhotos(e.target.files);
+                            e.target.value = "";
+                          }}
+                        />
+                        <Plus aria-hidden="true" />
+                        <span>Add</span>
+                      </label>
+                    ) : null
+                  }
+                />
+              )}
+              {photos.map((p) =>
+                p.upload.state === "done" ? (
+                  <input key={p.id} type="hidden" name="upload_path" value={p.upload.path} />
+                ) : null,
+              )}
+              {video?.upload.state === "done" && (
+                <>
+                  <input type="hidden" name="video_path" value={video.upload.path} />
+                  <input
+                    type="hidden"
+                    name="video_meta"
+                    value={JSON.stringify({ duration: video.duration, width: video.width, height: video.height })}
+                  />
+                </>
+              )}
+              {photos.some((p) => p.upload.state === "error") && (
+                <p className="notice error">Some photos didn&apos;t upload. Remove them with the ✕ and try again.</p>
+              )}
+              {pickError && <p className="notice error">{pickError}</p>}
+              {photos.length > 1 && (
+                <p className="hint">
+                  The first photo is the cover, and the others take its shape (Instagram&apos;s rule).
+                </p>
+              )}
+              {outOfRange && (
+                <fieldset className="radio-row fit-choice">
+                  <legend>
+                    {isStory
+                      ? "Stories are tall (9:16) and this photo isn't. How should it fit?"
+                      : `${photos.length > 1 ? "The first photo" : "This photo"} is ${
+                          first!.ratio! < MIN_RATIO ? "taller" : "wider"
+                        } than Instagram allows. How should it fit?`}
+                  </legend>
+                  <label className="choice">
                     <input
                       type="radio"
-                      name="format_ui"
-                      checked={!isStory}
-                      onChange={() => setFormat(video ? "reel" : "feed")}
+                      name="fit"
+                      value="crop"
+                      checked={fit === "crop"}
+                      onChange={() => setFit("crop")}
                     />
-                    <span>
-                      <b>Your profile and feed</b>
-                      <span className="hint">
-                        {video
-                          ? "A Reel on your profile."
-                          : photos.length > 1
-                            ? `A swipeable post of ${photos.length} photos.`
-                            : "A photo post on your profile."}
-                      </span>
-                    </span>
+                    Crop to fit
                   </label>
-                  {!isStory && (
-                    <label className="check-row ig-where-extra">
-                      <input
-                        type="checkbox"
-                        name="also_story"
-                        value="1"
-                        checked={alsoStory}
-                        onChange={(e) => setAlsoStory(e.target.checked)}
-                      />
-                      <span>
-                        <b>Also add to my Story</b>
-                        <span className="hint" style={{ display: "block" }}>
-                          {video
-                            ? "Videos up to 60 seconds."
-                            : photos.length > 1
-                              ? "Uses the first photo."
-                              : "Uses the same photo."}
-                        </span>
-                      </span>
-                    </label>
-                  )}
-                  <label className={`ig-where-option${isStory ? " picked" : ""}`}>
-                    <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
-                    <span>
-                      <b>Story only</b>
-                      <span className="hint">Gone after 24 hours. Not on your profile.</span>
-                    </span>
+                  <label className="choice">
+                    <input type="radio" name="fit" value="fit" checked={fit === "fit"} onChange={() => setFit("fit")} />
+                    Keep whole photo
                   </label>
                 </fieldset>
               )}
-
-              {isStory && (
-                <p className="hint" style={{ marginTop: -8 }}>
-                  No caption, stickers or music on Stories posted from other apps.
-                </p>
+              {photos.length > 1 && !outOfRange && <input type="hidden" name="fit" value={fit} />}
+              {photos.length > 1 && !outOfRange && (
+                <fieldset className="radio-row fit-choice">
+                  <legend>If another photo is a different shape:</legend>
+                  <label className="choice">
+                    <input type="radio" name="fit_ui" checked={fit === "crop"} onChange={() => setFit("crop")} />
+                    Crop it
+                  </label>
+                  <label className="choice">
+                    <input type="radio" name="fit_ui" checked={fit === "fit"} onChange={() => setFit("fit")} />
+                    Keep it whole
+                  </label>
+                </fieldset>
               )}
-              {video && !isStory && (
-                <p className="hint" style={{ marginTop: -8 }}>
-                  Best tall (9:16). May take a few minutes to go live.
-                </p>
-              )}
+            </div>
+          </div>
+          <div className="compose-step step-2">
+            <div className="field">
+              <label htmlFor="caption" className="row">
+                Caption
+                <span className={`counter${fullCaption.length > mainLimit ? " over" : ""}`}>
+                  {fullCaption.length.toLocaleString("en")} / {mainLimit.toLocaleString("en")}
+                </span>
+              </label>
+              <div className="caption-box">
+                <textarea
+                  id="caption"
+                  name="caption"
+                  rows={6}
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder="What do you want to say?"
+                />
+                <CaptionAI
+                  enabled={aiCaptions}
+                  current={caption}
+                  platforms={accounts.filter((a) => selected.includes(a.id)).map((a) => a.platform)}
+                  imageUrl={photos[0]?.url ?? null}
+                  onCaption={setCaption}
+                />
+              </div>
+            </div>
 
-              {!isStory && (
+            <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
+
+            {selectedPlatforms.length > 1 && (
+              <PlatformCaptions
+                platforms={selectedPlatforms}
+                main={caption}
+                tags={tags}
+                on={perOn}
+                setOn={setPerOn}
+                value={perPlatform}
+                setValue={setPerPlatform}
+                tab={captionTab}
+                setTab={setCaptionTab}
+              />
+            )}
+          </div>
+          <div className="compose-step step-3">
+            <div className="step-recap">
+              {photos[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photos[0].url} alt="" />
+              ) : video ? (
+                <video src={video.url} muted playsInline preload="metadata" />
+              ) : null}
+              <p>{caption.trim() || <span className="muted">No caption</span>}</p>
+            </div>
+            <input
+              type="hidden"
+              name="format"
+              value={video ? (toInstagram && isStory ? "story" : "reel") : toInstagram && isStory ? "story" : "feed"}
+            />
+            {toInstagram && (
+              <PlatformSection
+                platform="instagram"
+                title="Instagram settings"
+                summary={[
+                  isStory ? "Story" : video ? "Reel" : photos.length > 1 ? "Carousel" : "Feed post",
+                  collaborators.length
+                    ? `${collaborators.length} collaborator${collaborators.length > 1 ? "s" : ""}`
+                    : "",
+                  peopleTags.length ? `${peopleTags.length} tagged` : "",
+                  alsoStory && !isStory ? "also to Story" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              >
+                {(hasMedia || isStory) && (
+                  <fieldset className="ig-where">
+                    <legend>Where should it go on Instagram?</legend>
+                    <label className={`ig-where-option${!isStory ? " picked" : ""}`}>
+                      <input
+                        type="radio"
+                        name="format_ui"
+                        checked={!isStory}
+                        onChange={() => setFormat(video ? "reel" : "feed")}
+                      />
+                      <span>
+                        <b>Your profile and feed</b>
+                        <span className="hint">
+                          {video
+                            ? "A Reel on your profile."
+                            : photos.length > 1
+                              ? `A swipeable post of ${photos.length} photos.`
+                              : "A photo post on your profile."}
+                        </span>
+                      </span>
+                    </label>
+                    {!isStory && (
+                      <label className="check-row ig-where-extra">
+                        <input
+                          type="checkbox"
+                          name="also_story"
+                          value="1"
+                          checked={alsoStory}
+                          onChange={(e) => setAlsoStory(e.target.checked)}
+                        />
+                        <span>
+                          <b>Also add to my Story</b>
+                          <span className="hint" style={{ display: "block" }}>
+                            {video
+                              ? "Videos up to 60 seconds."
+                              : photos.length > 1
+                                ? "Uses the first photo."
+                                : "Uses the same photo."}
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                    <label className={`ig-where-option${isStory ? " picked" : ""}`}>
+                      <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
+                      <span>
+                        <b>Story only</b>
+                        <span className="hint">Gone after 24 hours. Not on your profile.</span>
+                      </span>
+                    </label>
+                  </fieldset>
+                )}
+
+                {isStory && (
+                  <p className="hint" style={{ marginTop: -8 }}>
+                    No caption, stickers or music on Stories posted from other apps.
+                  </p>
+                )}
+                {video && !isStory && (
+                  <p className="hint" style={{ marginTop: -8 }}>
+                    Best tall (9:16). May take a few minutes to go live.
+                  </p>
+                )}
+
+                {!isStory && (
+                  <UsernameChips
+                    label="Collaborators"
+                    hint="The post also shows on their profile once they accept."
+                    name="collaborators"
+                    max={3}
+                    value={collaborators}
+                    onChange={setCollaborators}
+                    suggestions={knownHandles}
+                  />
+                )}
                 <UsernameChips
-                  label="Collaborators"
-                  hint="The post also shows on their profile once they accept."
-                  name="collaborators"
-                  max={3}
-                  value={collaborators}
-                  onChange={setCollaborators}
+                  label="Tag people"
+                  hint={video ? "Tagged on the video." : "Tagged on the first photo."}
+                  name="user_tags"
+                  max={20}
+                  value={peopleTags}
+                  onChange={setPeopleTags}
                   suggestions={knownHandles}
                 />
-              )}
-              <UsernameChips
-                label="Tag people"
-                hint={video ? "Tagged on the video." : "Tagged on the first photo."}
-                name="user_tags"
-                max={20}
-                value={peopleTags}
-                onChange={setPeopleTags}
-                suggestions={knownHandles}
-              />
-            </PlatformSection>
-          )}
-          {tiktokAccount && (
-            <PlatformSection platform="tiktok" title="TikTok settings" summary="Choose who can see it">
-              <TikTokPanel
-                accountId={tiktokAccount}
-                hasVideo={!!video}
-                hasPhotos={photos.length > 0}
-                videoSeconds={video?.duration ?? 0}
-                initial={initial?.tiktokSettings ?? null}
-              />
-            </PlatformSection>
-          )}
-          {toInstagram && storyTooMany && (
-            <p className="notice error">A Story is one photo. Remove the extra photos or post a carousel.</p>
-          )}
-          {toInstagram && storyTooLong && (
-            <p className="notice error">Stories can be up to 60 seconds. Trim the video or post it as a Reel.</p>
-          )}
-
-          <fieldset className="radio-row when-toggle">
-            <legend>When</legend>
-            <div className="when-track">
-              <label className="choice">
-                <input type="radio" name="when" value="now" checked={when === "now"} onChange={() => setWhen("now")} />
-                Post now
-                <Zap aria-hidden="true" />
-              </label>
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="when"
-                  value="later"
-                  checked={when === "later"}
-                  onChange={() => setWhen("later")}
+              </PlatformSection>
+            )}
+            {tiktokAccount && (
+              <PlatformSection platform="tiktok" title="TikTok settings" summary="Choose who can see it">
+                <TikTokPanel
+                  accountId={tiktokAccount}
+                  hasVideo={!!video}
+                  hasPhotos={photos.length > 0}
+                  videoSeconds={video?.duration ?? 0}
+                  initial={initial?.tiktokSettings ?? null}
                 />
-                Schedule
-                <Clock aria-hidden="true" />
-              </label>
-            </div>
-          </fieldset>
-          {when === "later" && (
-            <SchedulePicker
-              nowLocal={minLocal}
-              timeZone={timeZone}
-              favorites={favorites}
-              initialLocal={initial?.scheduledLocal ?? plannedLocal}
-            />
-          )}
+              </PlatformSection>
+            )}
+            {toInstagram && storyTooMany && (
+              <p className="notice error">A Story is one photo. Remove the extra photos or post a carousel.</p>
+            )}
+            {toInstagram && storyTooLong && (
+              <p className="notice error">Stories can be up to 60 seconds. Trim the video or post it as a Reel.</p>
+            )}
 
-          {state.status === "error" && <p className="notice error">{state.message}</p>}
+            <fieldset className="radio-row when-toggle">
+              <legend>When</legend>
+              <div className="when-track">
+                <label className="choice">
+                  <input
+                    type="radio"
+                    name="when"
+                    value="now"
+                    checked={when === "now"}
+                    onChange={() => setWhen("now")}
+                  />
+                  Post now
+                  <Zap aria-hidden="true" />
+                </label>
+                <label className="choice">
+                  <input
+                    type="radio"
+                    name="when"
+                    value="later"
+                    checked={when === "later"}
+                    onChange={() => setWhen("later")}
+                  />
+                  Schedule
+                  <Clock aria-hidden="true" />
+                </label>
+              </div>
+            </fieldset>
+            {when === "later" && (
+              <SchedulePicker
+                nowLocal={minLocal}
+                timeZone={timeZone}
+                favorites={favorites}
+                initialLocal={initial?.scheduledLocal ?? plannedLocal}
+              />
+            )}
+          </div>
+          {/* Server messages show on whichever step you are on */}
+          {state.status === "error" && !stepError && <p className="notice error">{state.message}</p>}
+          {stepError && (
+            <p className="notice error step-error" role="alert">
+              {stepError}
+            </p>
+          )}
         </section>
 
         <section className={`card preview-card${showPreview ? " open" : ""}`} aria-label="Preview">
@@ -917,9 +986,9 @@ export function ComposeForm({
       </div>
 
       <div className="action-bar sticky">
-        <button type="button" className="secondary mobile-preview-toggle" onClick={() => setShowPreview((v) => !v)}>
-          {showPreview ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-          {showPreview ? "Hide preview" : "Preview"}
+        <button type="button" className="secondary step-back" onClick={() => go((step - 1) as Step)}>
+          <ArrowLeft aria-hidden="true" />
+          Back
         </button>
         <button
           type="submit"
@@ -928,15 +997,20 @@ export function ComposeForm({
           className="secondary icon-on-phone"
           formNoValidate
           aria-label="Save draft"
-          disabled={pending || uploading || !allUploaded || over}
+          disabled={pending || uploading || over || photos.some((p) => p.upload.state === "error")}
           onClick={() => setIntent("draft")}
         >
           <FilePen aria-hidden="true" />
           <span className="btn-label">{pending && intent === "draft" ? "Saving…" : "Save draft"}</span>
         </button>
+        {/* Always in the page (shown or hidden by CSS): swapping it for the submit button mid-tap would post early. */}
+        <button type="button" className="grow step-next" onClick={() => go((step + 1) as Step)}>
+          {step === 1 ? "Next: caption" : "Next: time"}
+          <ArrowRight aria-hidden="true" />
+        </button>
         <button
           type="submit"
-          className="grow"
+          className="grow step-submit"
           onClick={() => setIntent("post")}
           disabled={
             pending || uploading || !allUploaded || over || selected.length === 0 || storyTooMany || storyTooLong
