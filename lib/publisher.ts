@@ -159,17 +159,39 @@ export async function publishVariant(variantId: string, ctxIn?: PostContext): Pr
     }
 
     const accessToken = decrypt(account.access_token_encrypted);
+    // A mistyped or private username can make Instagram refuse the whole post. If that happens,
+    // post it anyway without the tags rather than not at all.
+    const hasTags = tagging.tags.length > 0 || tagging.collaborators.length > 0;
+    const noTags = { collaborators: [], tags: [] };
+    const tagProblem = (e: unknown) =>
+      hasTags && e instanceof MetaError && /user|tag|collaborat|username/i.test(e.message);
+    const withTagFallback = async <T>(run: (t: typeof tagging) => Promise<T>): Promise<T> => {
+      try {
+        return await run(tagging);
+      } catch (e) {
+        if (!tagProblem(e)) throw e;
+        console.warn("Instagram refused the tags; posting without them", (e as MetaError).details);
+        await admin.from("publish_attempts").insert({
+          post_variant_id: v.id,
+          ok: false,
+          error: { message: `Tags or collaborators refused, retried without them: ${(e as Error).message}` },
+        });
+        return await run(noTags);
+      }
+    };
     if (!isLinkedIn && video) {
       // Instagram processes videos for a while; come back for it when it's ready.
       return await processing(
-        await createVideoContainer({
-          accessToken,
-          igUserId: account.external_id,
-          videoUrl: video,
-          caption,
-          as: format === "story" ? "STORIES" : "REELS",
-          tagging,
-        }),
+        await withTagFallback((t) =>
+          createVideoContainer({
+            accessToken,
+            igUserId: account.external_id,
+            videoUrl: video,
+            caption,
+            as: format === "story" ? "STORIES" : "REELS",
+            tagging: t,
+          }),
+        ),
       );
     }
 
@@ -187,20 +209,23 @@ export async function publishVariant(variantId: string, ctxIn?: PostContext): Pr
       // Several photos become several Story frames, in order.
       out = { mediaId: "", permalink: null };
       for (const [i, imageUrl] of imageUrls.entries()) {
-        const frame = await publishStoryImage({
-          accessToken,
-          igUserId: account.external_id,
-          imageUrl,
-          tags: i === 0 ? tagging.tags : [],
-        });
+        const frame = await withTagFallback((t) =>
+          publishStoryImage({
+            accessToken,
+            igUserId: account.external_id,
+            imageUrl,
+            tags: i === 0 ? t.tags : [],
+          }),
+        );
         if (i === 0) out = frame;
       }
     } else {
-      const common = { accessToken, igUserId: account.external_id, caption, tagging };
-      out =
-        imageUrls.length > 1
-          ? await publishCarousel({ ...common, imageUrls })
-          : await publishImage({ ...common, imageUrl: imageUrls[0] });
+      out = await withTagFallback((t) => {
+        const common = { accessToken, igUserId: account.external_id, caption, tagging: t };
+        return imageUrls.length > 1
+          ? publishCarousel({ ...common, imageUrls })
+          : publishImage({ ...common, imageUrl: imageUrls[0] });
+      });
     }
     await markPublished(v.id, out);
     return { username: name, ok: true, permalink: out.permalink, variantId: v.id };

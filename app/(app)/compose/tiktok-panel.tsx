@@ -69,11 +69,11 @@ export function TikTokPanel({
             onChange={() => setMode("direct")}
           />
           <span>
-            <b>Post it</b>
+            <b>Post straight to TikTok</b>
             <span className="hint" style={{ display: "block" }}>
               {hasPhotos
-                ? "Goes live on TikTok. Photos post with no sound unless you let TikTok pick one."
-                : "Goes live on TikTok with the video's own sound."}
+                ? 'Goes live right away. Photo posts are silent, unless you tick "Add a sound for me" below.'
+                : "Goes live right away, with the video's own sound."}
             </span>
           </span>
         </label>
@@ -86,9 +86,10 @@ export function TikTokPanel({
             onChange={() => setMode("draft")}
           />
           <span>
-            <b>Send to my TikTok drafts</b>
+            <b>Finish it in the TikTok app</b>
             <span className="hint" style={{ display: "block" }}>
-              TikTok sends you a notification. Open it in the TikTok app to choose a sound and other effects, then post.
+              It lands in your TikTok inbox as a draft. Open TikTok to pick your own sound, add effects or text, then
+              post it from there.
             </span>
           </span>
         </label>
@@ -127,6 +128,9 @@ export function TikTokPanel({
               />
               <span>
                 Comment{info.commentDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                <span className="hint" style={{ display: "block" }}>
+                  People can leave comments on it.
+                </span>
               </span>
             </label>
             {hasVideo && (
@@ -142,6 +146,9 @@ export function TikTokPanel({
                   />
                   <span>
                     Duet{info.duetDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                    <span className="hint" style={{ display: "block" }}>
+                      People can post their own video side by side with yours.
+                    </span>
                   </span>
                 </label>
                 <label className="check-row">
@@ -155,6 +162,9 @@ export function TikTokPanel({
                   />
                   <span>
                     Stitch{info.stitchDisabled && <span className="hint"> (turned off in your TikTok settings)</span>}
+                    <span className="hint" style={{ display: "block" }}>
+                      People can use a few seconds of your video at the start of theirs.
+                    </span>
                   </span>
                 </label>
               </>
@@ -170,9 +180,11 @@ export function TikTokPanel({
                 onChange={(e) => setMusic(e.target.checked)}
               />
               <span>
-                Let TikTok add a suggested sound
+                Add a sound for me
                 <span className="hint" style={{ display: "block" }}>
-                  You can&apos;t change it after posting. For your own choice, send to drafts instead.
+                  TikTok picks a popular sound to play over your photos. You won&apos;t know which one until it&apos;s
+                  posted, and it can&apos;t be changed after. To choose the sound yourself, pick &quot;Finish it in the
+                  TikTok app&quot; above.
                 </span>
               </span>
             </label>

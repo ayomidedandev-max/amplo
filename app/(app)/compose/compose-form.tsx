@@ -83,6 +83,7 @@ export function ComposeForm({
   plannedLocal,
   fromLibrary,
   eventId: newEventId = null,
+  knownHandles = [],
   hashtagSets = [],
   frequentTags = [],
   aiCaptions = false,
@@ -97,6 +98,8 @@ export function ComposeForm({
   fromLibrary?: LibraryPick;
   /** Opened from an event's "Add a post": the new post is linked to that event. */
   eventId?: string | null;
+  /** Instagram usernames this workspace has tagged or collaborated with before. */
+  knownHandles?: string[];
   accounts: Account[];
   timeZone: string;
   minLocal: string;
@@ -607,28 +610,63 @@ export function ComposeForm({
                 .join(" · ")}
             >
               {(hasMedia || isStory) && (
-                <fieldset className="radio-row">
-                  <legend>Post as</legend>
-                  <label className="choice">
+                <fieldset className="ig-where">
+                  <legend>Where should it go on Instagram?</legend>
+                  <label className={`ig-where-option${!isStory ? " picked" : ""}`}>
                     <input
                       type="radio"
                       name="format_ui"
                       checked={!isStory}
                       onChange={() => setFormat(video ? "reel" : "feed")}
                     />
-                    {video ? "Reel" : photos.length > 1 ? "Carousel post" : "Feed post"}
+                    <span>
+                      <b>Your profile and feed</b>
+                      <span className="hint">
+                        {video
+                          ? "Posted as a Reel. It stays on your profile."
+                          : photos.length > 1
+                            ? `Posted as one carousel people swipe through (${photos.length} photos). It stays on your profile.`
+                            : "Posted as a normal photo post. It stays on your profile."}
+                      </span>
+                    </span>
                   </label>
-                  <label className="choice">
+                  {!isStory && (
+                    <label className="check-row ig-where-extra">
+                      <input
+                        type="checkbox"
+                        name="also_story"
+                        value="1"
+                        checked={alsoStory}
+                        onChange={(e) => setAlsoStory(e.target.checked)}
+                      />
+                      <span>
+                        <b>Share a copy to my Story too</b>
+                        <span className="hint" style={{ display: "block" }}>
+                          {video
+                            ? "The same video also goes to your Story (if it's 60 seconds or shorter)."
+                            : photos.length > 1
+                              ? "The first photo also goes to your Story, made tall to fit."
+                              : "The photo also goes to your Story, made tall to fit."}
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                  <label className={`ig-where-option${isStory ? " picked" : ""}`}>
                     <input type="radio" name="format_ui" checked={isStory} onChange={() => setFormat("story")} />
-                    Story
+                    <span>
+                      <b>Story only</b>
+                      <span className="hint">
+                        Disappears after 24 hours and doesn&apos;t appear on your profile.
+                        {photos.length > 1 ? " Each photo becomes its own Story frame, in order." : ""}
+                      </span>
+                    </span>
                   </label>
                 </fieldset>
               )}
 
               {isStory && (
                 <p className="hint" style={{ marginTop: -8 }}>
-                  Instagram Stories disappear after 24 hours and don&apos;t show a caption. Several photos post as
-                  several Story frames, in order. Stickers, music and links can&apos;t be added from other apps.
+                  Stories don&apos;t show a caption, and stickers, music and links can&apos;t be added from other apps.
                   LinkedIn has no Stories, so it gets a normal post.
                 </p>
               )}
@@ -642,46 +680,27 @@ export function ComposeForm({
               {!isStory && (
                 <UsernameChips
                   label="Collaborators"
-                  hint="The post shows on their profile too, once they accept the invite in Instagram."
+                  hint="Up to 3 people or brands who co-own the post. It shows on their profile too, once they accept the invite in Instagram."
                   name="collaborators"
                   max={3}
                   value={collaborators}
                   onChange={setCollaborators}
+                  suggestions={knownHandles}
                 />
               )}
               <UsernameChips
                 label="Tag people"
                 hint={
                   video
-                    ? "Tagged on the video."
-                    : "Tagged on the first photo. To mention someone in the text, type @username in the caption."
+                    ? "They're tagged on the video and get a notification."
+                    : "They're tagged on the first photo and get a notification. To mention someone in the text instead, type @username in the caption."
                 }
                 name="user_tags"
                 max={20}
                 value={peopleTags}
                 onChange={setPeopleTags}
+                suggestions={knownHandles}
               />
-              {!isStory && (
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    name="also_story"
-                    value="1"
-                    checked={alsoStory}
-                    onChange={(e) => setAlsoStory(e.target.checked)}
-                  />
-                  <span>
-                    <b>Also share to Story</b>
-                    <span className="hint" style={{ display: "block" }}>
-                      {video
-                        ? "Posts the same video to your Story at the same time (if it's 60 seconds or shorter)."
-                        : photos.length > 1
-                          ? "Posts the cover photo to your Story at the same time, made tall to fit."
-                          : "Posts the photo to your Story at the same time, made tall to fit."}
-                    </span>
-                  </span>
-                </label>
-              )}
             </PlatformSection>
           )}
           {tiktokAccount && (

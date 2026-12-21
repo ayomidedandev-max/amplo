@@ -114,6 +114,22 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     };
   }
 
+  // Usernames tagged or added as collaborators before, most used first, to suggest while typing.
+  const { data: tagRows } = await supabase
+    .from("posts")
+    .select("collaborators, user_tags")
+    .eq("organization_id", org.id)
+    .order("created_at", { ascending: false })
+    .limit(300);
+  const handleCount = new Map<string, number>();
+  for (const r of tagRows ?? [])
+    for (const u of [...((r.collaborators as string[]) ?? []), ...((r.user_tags as string[]) ?? [])])
+      handleCount.set(u, (handleCount.get(u) ?? 0) + 1);
+  const knownHandles = [...handleCount.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([u]) => u)
+    .slice(0, 50);
+
   // From an event's "Add a post": link the new post to it (only if it's this workspace's event).
   let eventId: string | null = null;
   if (!initial && eventParam) {
@@ -190,6 +206,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       frequentTags={hashtags.frequent}
       aiCaptions={aiCaptionsOn()}
       eventId={eventId}
+      knownHandles={knownHandles}
     />
   );
 }
