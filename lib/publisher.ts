@@ -124,7 +124,8 @@ export async function publishVariant(variantId: string, ctxIn?: PostContext): Pr
     if (!account) throw new Error("This account is no longer connected.");
     const isLinkedIn = account.platform === "linkedin";
     const platform = PLATFORM_NAME[account.platform] ?? "The account";
-    if (account.status === "disconnected") throw new Error(`${platform} is disconnected. Reconnect it, then retry.`);
+    if (account.status === "disconnected" || account.status === "removed")
+      throw new Error(`${platform} is disconnected. Reconnect it, then retry.`);
     if (account.platform !== "tiktok" && account.token_expires_at && new Date(account.token_expires_at) < new Date())
       throw new Error(`The ${platform} login expired. Reconnect it in Settings, then retry.`);
     if (!isLinkedIn && !video && imageUrls.length === 0) throw new Error(`${platform} posts need a photo or video.`);

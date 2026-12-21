@@ -106,6 +106,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       .from("social_account_summaries")
       .select("id, platform, username, status, avatar_url")
       .eq("organization_id", org.id)
+      .neq("status", "removed")
       .order("created_at"),
     supabase
       .from("posts")

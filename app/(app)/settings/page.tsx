@@ -1,15 +1,16 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { EmptyState } from "@/components/shapes";
-import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
+import { accountHandle, accountKind, connectHref, PLATFORM_NAME } from "@/lib/platforms";
 import Link from "next/link";
 import { chosenName, userPhoto } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
-import { Plus, Unplug, UserMinus } from "lucide-react";
+import { Plus, Trash2, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
-import { deleteHashtagSet, disconnectAccount } from "./actions";
+import { deleteHashtagSet, disconnectAccount, removeAccount } from "./actions";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
 import { changeRole, removeMember, revokeInvite } from "./team-actions";
 import { Handover } from "./handover";
@@ -29,6 +30,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
       .from("social_account_summaries")
       .select("id, platform, username, status, avatar_url")
       .eq("organization_id", org.id)
+      .neq("status", "removed")
       .order("created_at"),
     admin.from("memberships").select("user_id, role, created_at").eq("organization_id", org.id).order("created_at"),
     isAdmin
@@ -132,6 +134,28 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                       <a href={connectHref(a.platform)} className="button secondary small">
                         Reconnect
                       </a>
+                    )}
+                    {a.status === "disconnected" && (
+                      <ConfirmDialog
+                        trigger={
+                          <>
+                            <span className="btn-label">Remove</span>
+                            <Trash2 aria-hidden="true" />
+                          </>
+                        }
+                        triggerClassName="danger small icon-on-phone"
+                        triggerLabel={`Remove ${accountHandle(a.platform, a.username)}`}
+                        title={`Remove ${accountHandle(a.platform, a.username)}?`}
+                        proceedLabel="Remove"
+                        action={removeAccount}
+                        fields={{ account_id: a.id }}
+                      >
+                        <p>It disappears from this workspace&apos;s accounts.</p>
+                        <p>
+                          Posts already published stay on {PLATFORM_NAME[a.platform] ?? "the platform"}, and you can
+                          connect it again any time.
+                        </p>
+                      </ConfirmDialog>
                     )}
                     {a.status !== "disconnected" && (
                       <form action={disconnectAccount}>

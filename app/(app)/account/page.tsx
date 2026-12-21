@@ -25,7 +25,7 @@ export default async function Workspaces({ searchParams }: PageProps<"/account">
     .select("id, platform, username")
     .eq("organization_id", org.id)
     .eq("connected_by", user.id)
-    .neq("status", "disconnected");
+    .not("status", "in", "(disconnected,removed)");
 
   return (
     <div className="page" style={{ maxWidth: 720 }}>

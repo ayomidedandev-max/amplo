@@ -18,6 +18,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
     .from("social_account_summaries")
     .select("id, platform, username, status, avatar_url")
     .eq("organization_id", org.id)
+    .neq("status", "removed")
     .order("created_at");
   const next = org.onboarded_at ? "/home" : "/onboarding/team";
   return (

@@ -18,6 +18,23 @@ export async function disconnectAccount(formData: FormData) {
   revalidatePath("/home");
 }
 
+/**
+ * Removes a disconnected account from the workspace's lists. Its post history stays (so Recent posts still
+ * show where things went), and connecting the same account again brings it back.
+ */
+export async function removeAccount(formData: FormData) {
+  const { org } = await requireWorkspace();
+  if (org.role !== "admin") return;
+  await createAdminClient()
+    .from("social_accounts")
+    .update({ status: "removed", access_token_encrypted: "revoked", updated_at: new Date().toISOString() })
+    .eq("id", String(formData.get("account_id") || ""))
+    .eq("organization_id", org.id)
+    .eq("status", "disconnected");
+  revalidatePath("/settings");
+  revalidatePath("/home");
+}
+
 /** Deletes a saved hashtag set. */
 export async function deleteHashtagSet(formData: FormData) {
   const { org } = await requireWorkspace();

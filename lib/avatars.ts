@@ -43,7 +43,7 @@ export async function refreshProfiles(limit = 10) {
   const { data: accounts } = await admin
     .from("social_accounts")
     .select("id, platform, external_id, access_token_encrypted, token_expires_at")
-    .neq("status", "disconnected")
+    .not("status", "in", "(disconnected,removed)")
     .or(`profile_checked_at.is.null,profile_checked_at.lt.${stale}`)
     .limit(limit);
   for (const a of accounts ?? []) {
