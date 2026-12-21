@@ -7,7 +7,7 @@ import { Clock, Eye, EyeOff, FilePen, ImagePlus, Plus, Send, X, Zap, Images } fr
 import { useActionState, useMemo, useState } from "react";
 import { discardUpload, savePost, startUpload, type ComposeState } from "./actions";
 import { CarouselPreview } from "./carousel-preview";
-import { AccountAvatar } from "@/components/account-avatar";
+import { AccountAvatar, PlatformBadge } from "@/components/account-avatar";
 import { putWithProgress } from "@/lib/client/upload";
 import { PublishProgress } from "./publish-progress";
 import { ScheduledDone } from "./scheduled-done";
@@ -17,6 +17,9 @@ import { CaptionAI } from "./caption-ai";
 import { HashtagPicker, type HashtagSet } from "./hashtag-picker";
 import { PhotoGrid } from "./photo-grid";
 import { PlatformSection } from "./platform-section";
+import { FacebookPreview, LinkedInPreview, TikTokPreview } from "./platform-previews";
+import { PlatformCaptions, type PerPlatform } from "./platform-captions";
+import { CAPTION_LIMIT, PLATFORM_ORDER, captionFor } from "@/lib/captions";
 import { SchedulePicker, type Favorites } from "./schedule-picker";
 
 type Account = { id: string; username: string; platform: string; avatar_url?: string | null };
@@ -61,6 +64,8 @@ export type ComposeInitial = {
   format?: "feed" | "reel" | "story";
   eventId?: string | null;
   isDraft?: boolean;
+  /** Captions set for one platform only (from "Change it for each platform"). */
+  perPlatform?: PerPlatform;
   /** A post that failed everywhere, opened to fix and post again. */
   isFailed?: boolean;
 };
@@ -111,6 +116,10 @@ export function ComposeForm({
   const [selected, setSelected] = useState<string[]>(initial?.accountIds ?? accounts.slice(0, 1).map((a) => a.id));
   const [caption, setCaption] = useState(initial?.caption ?? "");
   const [tags, setTags] = useState<string[]>([]);
+  const [perOn, setPerOn] = useState<boolean>(!!initial?.perPlatform && Object.keys(initial.perPlatform).length > 0);
+  const [perPlatform, setPerPlatform] = useState<PerPlatform>(initial?.perPlatform ?? {});
+  const [captionTab, setCaptionTab] = useState("instagram");
+  const [previewTab, setPreviewTab] = useState("instagram");
   const [photos, setPhotos] = useState<Photo[]>(
     () =>
       initial?.photos.map((p, i) => ({
@@ -301,7 +310,32 @@ export function ComposeForm({
     if (photo.upload.state === "done" && !/^(existing|library):/.test(photo.upload.path))
       void discardUpload(photo.upload.path);
   };
-  const over = fullCaption.length > 2200;
+  const selectedPlatforms = PLATFORM_ORDER.filter((p) =>
+    accounts.some((a) => a.platform === p && selected.includes(a.id)),
+  );
+  const previewPlatform = selectedPlatforms.includes(previewTab) ? previewTab : (selectedPlatforms[0] ?? "instagram");
+  const previewAcc = accounts.find((a) => a.platform === previewPlatform && selected.includes(a.id));
+  const previewMedia = video
+    ? ({ kind: "video", url: video.url } as const)
+    : photos.length
+      ? ({ kind: "photos", urls: photos.map((p) => p.url) } as const)
+      : null;
+  /** What each platform will actually get. */
+  const textFor = (p: string) =>
+    perOn
+      ? captionFor({
+          main: caption,
+          own: perPlatform[p]?.own ?? null,
+          tags,
+          withTags: perPlatform[p]?.tags ?? true,
+        })
+      : fullCaption;
+  const mainLimit = Math.min(
+    ...(selectedPlatforms.length ? selectedPlatforms : ["instagram"]).map((p) => CAPTION_LIMIT[p] ?? 2200),
+  );
+  const over =
+    selectedPlatforms.some((p) => textFor(p).length > (CAPTION_LIMIT[p] ?? 2200)) ||
+    (fullCaption.length > mainLimit && !perOn);
   const previewAccount = accounts.find((a) => selected.includes(a.id)) ?? accounts[0];
 
   if (state.status === "publishing") {
@@ -576,7 +610,9 @@ export function ComposeForm({
           <div className="field">
             <label htmlFor="caption" className="row">
               Caption
-              <span className={`counter${over ? " over" : ""}`}>{fullCaption.length} / 2,200</span>
+              <span className={`counter${fullCaption.length > mainLimit ? " over" : ""}`}>
+                {fullCaption.length.toLocaleString("en")} / {mainLimit.toLocaleString("en")}
+              </span>
             </label>
             <div className="caption-box">
               <textarea
@@ -598,6 +634,20 @@ export function ComposeForm({
           </div>
 
           <HashtagPicker tags={tags} setTags={setTags} initialSets={hashtagSets} frequent={frequentTags} />
+
+          {selectedPlatforms.length > 1 && (
+            <PlatformCaptions
+              platforms={selectedPlatforms}
+              main={caption}
+              tags={tags}
+              on={perOn}
+              setOn={setPerOn}
+              value={perPlatform}
+              setValue={setPerPlatform}
+              tab={captionTab}
+              setTab={setCaptionTab}
+            />
+          )}
 
           <input
             type="hidden"
@@ -756,50 +806,102 @@ export function ComposeForm({
         <section className={`card preview-card${showPreview ? " open" : ""}`} aria-label="Preview">
           <div className="card-head">
             <h2>Preview</h2>
-            <span className="pill">{PLATFORM_NAME[previewAccount?.platform ?? "instagram"]}</span>
+            {selectedPlatforms.length <= 1 && (
+              <span className="pill">{PLATFORM_NAME[previewPlatform] ?? previewPlatform}</span>
+            )}
           </div>
-          <div className="ig">
-            <div className="ig-head">
-              <span className="avatar" aria-hidden="true">
-                {previewAccount?.username.charAt(0)}
-              </span>
-              {previewAccount?.username}
+          {selectedPlatforms.length > 1 && (
+            <div className="pcap-tabs preview-tabs" role="tablist" aria-label="Preview for">
+              {selectedPlatforms.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={p === previewPlatform}
+                  className={p === previewPlatform ? "on" : undefined}
+                  onClick={() => setPreviewTab(p)}
+                >
+                  <PlatformBadge platform={p} size={18} />
+                  {PLATFORM_NAME[p] ?? p}
+                </button>
+              ))}
             </div>
-            {video ? (
-              <div
-                className="video-preview"
-                style={{
-                  aspectRatio: isStory
-                    ? "9 / 16"
-                    : video.width && video.height
-                      ? `${video.width} / ${video.height}`
-                      : "9 / 16",
-                }}
-              >
-                <video src={video.url} muted playsInline loop autoPlay controls />
+          )}
+          {previewPlatform === "linkedin" ? (
+            <LinkedInPreview
+              name={previewAcc?.username ?? ""}
+              avatar={previewAcc?.avatar_url}
+              caption={textFor("linkedin")}
+              media={previewMedia}
+              ratio={video?.width && video?.height ? `${video.width} / ${video.height}` : String(previewRatio)}
+              fit={fit}
+            />
+          ) : previewPlatform === "facebook" ? (
+            <FacebookPreview
+              name={previewAcc?.username ?? ""}
+              avatar={previewAcc?.avatar_url}
+              caption={textFor("facebook")}
+              media={previewMedia}
+              ratio={video?.width && video?.height ? `${video.width} / ${video.height}` : String(previewRatio)}
+              fit={fit}
+            />
+          ) : previewPlatform === "tiktok" ? (
+            <TikTokPreview
+              name={previewAcc?.username ?? ""}
+              caption={textFor("tiktok")}
+              media={previewMedia}
+              fit={fit}
+            />
+          ) : (
+            <div className="ig">
+              <div className="ig-head">
+                <span className="avatar" aria-hidden="true">
+                  {previewAccount?.username.charAt(0)}
+                </span>
+                {previewAccount?.username}
               </div>
-            ) : photos.length > 0 ? (
-              <CarouselPreview photos={photos} ratio={previewRatio} fit={fit} index={slide} onIndexChange={setSlide} />
-            ) : (
-              <div className="ig-empty">Your photos or video appear here</div>
-            )}
-            {photos.length > 1 && (
-              <div className="ig-dots" aria-hidden="true">
-                {photos.map((p) => (
-                  <span key={p.id} className={p === current ? "on" : ""} />
-                ))}
-              </div>
-            )}
-            <p className="ig-caption">
-              {fullCaption ? (
-                <>
-                  <b>{previewAccount?.username}</b> {fullCaption}
-                </>
+              {video ? (
+                <div
+                  className="video-preview"
+                  style={{
+                    aspectRatio: isStory
+                      ? "9 / 16"
+                      : video.width && video.height
+                        ? `${video.width} / ${video.height}`
+                        : "9 / 16",
+                  }}
+                >
+                  <video src={video.url} muted playsInline loop autoPlay controls />
+                </div>
+              ) : photos.length > 0 ? (
+                <CarouselPreview
+                  photos={photos}
+                  ratio={previewRatio}
+                  fit={fit}
+                  index={slide}
+                  onIndexChange={setSlide}
+                />
               ) : (
-                <span className="muted">Your caption appears here.</span>
+                <div className="ig-empty">Your photos or video appear here</div>
               )}
-            </p>
-          </div>
+              {photos.length > 1 && (
+                <div className="ig-dots" aria-hidden="true">
+                  {photos.map((p) => (
+                    <span key={p.id} className={p === current ? "on" : ""} />
+                  ))}
+                </div>
+              )}
+              <p className="ig-caption">
+                {textFor("instagram") ? (
+                  <>
+                    <b>{previewAccount?.username}</b> {textFor("instagram")}
+                  </>
+                ) : (
+                  <span className="muted">Your caption appears here.</span>
+                )}
+              </p>
+            </div>
+          )}
         </section>
       </div>
 

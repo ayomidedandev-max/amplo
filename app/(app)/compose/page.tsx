@@ -49,7 +49,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     const { data: post } = await supabase
       .from("posts")
       .select(
-        "id, caption, status, scheduled_at, deleted_at, event_id, format, collaborators, user_tags, tiktok_settings, post_variants(social_account_id), media(id, public_url, width, height, position, kind, duration_seconds)",
+        "id, caption, status, scheduled_at, deleted_at, event_id, format, collaborators, user_tags, tiktok_settings, post_variants(social_account_id, caption), media(id, public_url, width, height, position, kind, duration_seconds)",
       )
       .eq("id", editId)
       .eq("organization_id", org.id)
@@ -82,6 +82,16 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       postId: post.id,
       caption: post.caption,
       accountIds: (post.post_variants as { social_account_id: string }[]).map((v) => v.social_account_id),
+      // Captions that were changed for one platform only.
+      perPlatform: Object.fromEntries(
+        (post.post_variants as { social_account_id: string; caption: string | null }[])
+          .filter((v) => v.caption !== null && v.caption !== post.caption)
+          .map((v) => [
+            accounts?.find((a) => a.id === v.social_account_id)?.platform ?? "",
+            { own: v.caption as string, tags: true },
+          ])
+          .filter(([p]) => p),
+      ),
       scheduledLocal: localTime(
         post.scheduled_at && new Date(post.scheduled_at).getTime() > nowMs() + 5 * 60 * 1000
           ? post.scheduled_at

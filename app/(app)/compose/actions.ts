@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { CAPTION_LIMIT, captionFor } from "@/lib/captions";
+import { PLATFORM_NAME } from "@/lib/platforms";
 import {
   ACCEPTED_IMAGES,
   ACCEPTED_VIDEOS,
@@ -83,8 +85,20 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     .split(/[\s,]+/)
     .filter(Boolean)
     .map((t) => (t.startsWith("#") ? t : `#${t}`));
-  let caption = String(formData.get("caption") || "").trim();
+  const captionBody = String(formData.get("caption") || "").trim();
+  let caption = captionBody;
   if (hashtags.length) caption = `${caption}\n\n${hashtags.join(" ")}`.trim();
+  // "Change it for each platform": a platform can have its own caption and/or leave out the hashtags.
+  const perPlatform = formData.get("pcustom") === "1";
+  const platformCaption = (platform: string) =>
+    perPlatform
+      ? captionFor({
+          main: captionBody,
+          own: formData.get(`pcu_${platform}`) === "1" ? String(formData.get(`pc_${platform}`) || "") : null,
+          tags: hashtags,
+          withTags: formData.get(`pt_${platform}`) !== "0",
+        })
+      : caption;
 
   // A video post: one video, no photos. "existing:<mediaId>" when editing a post that already has it.
   const videoRef = String(formData.get("video_path") || "");
@@ -143,8 +157,6 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       return { status: "error", message: "Reels must be between 3 seconds and 15 minutes long." };
   }
   if (uploadPaths.length > 10) return { status: "error", message: "Instagram allows up to 10 photos per post." };
-  if (caption.length > 2200)
-    return { status: "error", message: "Instagram captions can be at most 2,200 characters, hashtags included." };
   if (hashtags.length > 30) return { status: "error", message: "Instagram allows at most 30 hashtags." };
 
   let scheduledAt: Date | null = null;
@@ -173,6 +185,14 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   }
   if (asDraft && !caption.trim() && uploadPaths.length === 0 && !videoRef)
     return { status: "error", message: "Write something or add a photo before saving a draft." };
+  for (const p of new Set(accounts.map((a) => a.platform as string))) {
+    const limit = CAPTION_LIMIT[p] ?? 2200;
+    if (platformCaption(p).length > limit)
+      return {
+        status: "error",
+        message: `${PLATFORM_NAME[p] ?? p} captions can be at most ${limit.toLocaleString("en")} characters, hashtags included.`,
+      };
+  }
   if (!asDraft && accounts.some((a) => a.platform === "tiktok")) {
     if (!tiktokSettings) return { status: "error", message: "Choose who can see the TikTok post." };
     if (uploadPaths.length === 0 && !videoRef)
@@ -449,9 +469,12 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   if (originalsToDelete.length) await Promise.all(originalsToDelete.map(deleteOriginal));
 
   if (accounts.length) {
-    const { error: varErr } = await admin
-      .from("post_variants")
-      .insert(accounts.map((a) => ({ post_id: postId, social_account_id: a.id, status: "pending" })));
+    const { error: varErr } = await admin.from("post_variants").insert(
+      accounts.map((a) => {
+        const own = platformCaption(a.platform);
+        return { post_id: postId, social_account_id: a.id, status: "pending", caption: own === caption ? null : own };
+      }),
+    );
     if (varErr) return { status: "error", message: varErr.message };
   }
 
