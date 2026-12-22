@@ -51,7 +51,8 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
       setMsg("Done. We just sent a test notification to this device.");
     } catch (err) {
       setStatus("off");
-      setMsg(err instanceof Error ? `Couldn't turn them on: ${err.message}` : "Couldn't turn them on.");
+      console.error("[notifications]", err);
+      setMsg("Couldn't turn them on. Refresh the page and try again.");
     }
   };
 

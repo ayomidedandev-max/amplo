@@ -6,6 +6,8 @@ import { config } from "./config";
 export type InstagramAccount = { id: string; username: string; profile_picture_url?: string };
 
 export class MetaError extends Error {
+  /** True when the message is the platform's own text. Never show it as is: see lib/plain-errors.ts. */
+  raw = false;
   constructor(
     message: string,
     public details?: unknown,
@@ -39,7 +41,9 @@ async function handle<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok || (body && typeof body === "object" && "error" in body)) {
     const err = (body as { error?: { message?: string } }).error;
-    throw new MetaError(err?.message || `Meta returned HTTP ${res.status}`, body);
+    const e = new MetaError(err?.message || `Meta returned HTTP ${res.status}`, body);
+    e.raw = true;
+    throw e;
   }
   return body as T;
 }
@@ -93,7 +97,7 @@ async function waitUntilReady(containerId: string, accessToken: string, timeoutM
     });
     if (status.status_code === "FINISHED") return;
     if (status.status_code === "ERROR" || status.status_code === "EXPIRED") {
-      throw new MetaError(`Instagram could not process the media (status ${status.status_code}).`, status);
+      throw new MetaError("Instagram couldn't process the photo or video. Try a different file.", status);
     }
     if (Date.now() - started > timeoutMs)
       throw new MetaError("Instagram took too long to process the media. Try again.");

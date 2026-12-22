@@ -23,7 +23,8 @@ export async function sendSignInLink(_prev: LoginState, formData: FormData): Pro
   if (error) {
     const message = /rate limit/i.test(error.message)
       ? "Too many sign-in emails in a short time. Wait a few minutes and try again."
-      : `Couldn't send the email: ${error.message}`;
+      : "Couldn't send the email. Check the address and try again, or continue with Google.";
+    console.error("[login] email link:", error.message);
     return { status: "error", message };
   }
   return { status: "sent", email };

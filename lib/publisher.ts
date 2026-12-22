@@ -6,6 +6,7 @@ import { PLATFORM_NAME, accountHandle, accountLabel } from "@/lib/platforms";
 import "server-only";
 import { decrypt } from "@/lib/crypto";
 import { getPageVideo, publishToPage, startPageVideo } from "@/lib/facebook";
+import { publishProblem } from "@/lib/plain-errors";
 import { LinkedInError, publishLinkedIn } from "@/lib/linkedin";
 import {
   MetaError,
@@ -277,7 +278,7 @@ async function markPublished(variantId: string, out: { mediaId: string; permalin
 /** Saves the failure, and flags the account if its login is dead. Returns the message to show. */
 async function recordFailure(variantId: string, err: unknown, account: Account | null, organizationId: string) {
   const admin = createAdminClient();
-  const message = err instanceof Error ? err.message : "Unknown error";
+  const message = publishProblem(account?.platform ?? "", err);
   const known = err instanceof MetaError || err instanceof LinkedInError || err instanceof TikTokError;
   console.error("Publish failed", known ? (err as { details?: unknown }).details : err);
   await admin.from("post_variants").update({ status: "failed", error: message }).eq("id", variantId);
@@ -388,7 +389,7 @@ async function checkOne(v: Waiting): Promise<boolean> {
       }
       if (st.status === "FAILED")
         throw new TikTokError(
-          `TikTok couldn't publish it${st.fail_reason ? ` (${st.fail_reason})` : ""}.`,
+          "TikTok couldn't publish this. Check the video or photos, then try again.",
           st.fail_reason,
           st,
         );
@@ -421,10 +422,7 @@ async function checkOne(v: Waiting): Promise<boolean> {
         return true;
       }
       if (status.status_code === "ERROR" || status.status_code === "EXPIRED")
-        throw new MetaError(
-          `Instagram couldn't process the video${status.status ? ` (${status.status})` : ""}. Check it's an MP4 or MOV with sound in AAC, then try again.`,
-          status,
-        );
+        throw new MetaError("Instagram couldn't process the video. Use an MP4 or MOV, then try again.", status);
       if (tooLong) throw new MetaError("Instagram took more than 30 minutes to process the video. Try again.");
     }
     // Still working: keep the post marked as fresh so it isn't treated as stuck.

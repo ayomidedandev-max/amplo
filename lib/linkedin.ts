@@ -4,6 +4,8 @@ import "server-only";
 import { config } from "@/lib/config";
 
 export class LinkedInError extends Error {
+  /** True when the message is the platform's own text. Never show it as is: see lib/plain-errors.ts. */
+  raw = false;
   constructor(
     message: string,
     public status?: number,
@@ -25,6 +27,12 @@ export function buildLinkedInLoginUrl(state: string) {
   return url.toString();
 }
 
+function rawError(message: string, status: number, body: unknown) {
+  const e = new LinkedInError(message, status, body);
+  e.raw = true;
+  return e;
+}
+
 export async function exchangeLinkedInCode(code: string) {
   const res = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
     method: "POST",
@@ -39,7 +47,7 @@ export async function exchangeLinkedInCode(code: string) {
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.access_token)
-    throw new LinkedInError(body.error_description || `LinkedIn login failed (HTTP ${res.status})`, res.status, body);
+    throw rawError(body.error_description || `LinkedIn login failed (HTTP ${res.status})`, res.status, body);
   return {
     accessToken: body.access_token as string,
     expiresAt: new Date(Date.now() + Number(body.expires_in ?? 5184000) * 1000), // ~60 days
@@ -76,7 +84,7 @@ async function api(path: string, accessToken: string, init: RequestInit = {}) {
       res.status === 401
         ? "LinkedIn login expired. Reconnect LinkedIn in Settings."
         : body.message || `LinkedIn returned HTTP ${res.status}`;
-    throw new LinkedInError(msg, res.status, body);
+    throw res.status === 401 ? new LinkedInError(msg, res.status, body) : rawError(msg, res.status, body);
   }
   return res;
 }

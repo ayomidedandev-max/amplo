@@ -1,5 +1,6 @@
 "use server";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
@@ -35,7 +36,10 @@ export async function saveAboutYou(_prev: WorkspaceState, formData: FormData): P
   if (role.length > 60) return { status: "error", message: "Keep your role under 60 characters." };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ data: { display_name: name, job_title: role || null } });
-  if (error) return { status: "error", message: error.message };
+  if (error) {
+    console.error("[onboarding] about you:", error.message);
+    return { status: "error", message: "Couldn't save that. Try again." };
+  }
   redirect("/onboarding/details");
 }
 
@@ -77,7 +81,10 @@ export async function saveWorkspace(_prev: WorkspaceState, formData: FormData): 
       p_description: description,
       p_timezone: timezone,
     });
-    if (error) return { status: "error", message: `Couldn't create the workspace: ${error.message}` };
+    if (error) {
+      console.error("[onboarding] create workspace:", error.message);
+      return { status: "error", message: "Couldn't create the workspace. Try again." };
+    }
     if (orgId) {
       await createAdminClient().from("organizations").update({ kind_other, onboarded_at: null }).eq("id", orgId);
       await setActiveWorkspace(orgId as string); // the new workspace becomes the one you're in
@@ -97,7 +104,10 @@ export async function saveWorkspace(_prev: WorkspaceState, formData: FormData): 
       timezone,
     })
     .eq("id", org.id);
-  if (error) return { status: "error", message: error.message };
+  if (error) {
+    console.error("[onboarding] save workspace:", error.message);
+    return { status: "error", message: "Couldn't save that. Try again." };
+  }
   revalidatePath("/", "layout");
   const back = String(formData.get("return_to") || "");
   // only our own pages, never another site
@@ -129,7 +139,7 @@ export async function saveLogo(
     revalidatePath("/", "layout");
     return { ok: true, url };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Couldn't save the picture." };
+    return { ok: false, message: plainMessage(err, "Couldn't save the picture. Try again.") };
   }
 }
 

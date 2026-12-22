@@ -6,7 +6,7 @@ import { joinEarlyAccess, type EarlyAccessState } from "@/app/early-access-actio
 import { EARLY_ACCESS_PLATFORMS } from "@/lib/early-access";
 
 /** Website form: leave an email and the platforms you use. */
-export function EarlyAccessForm() {
+export function EarlyAccessForm({ signedIn = false }: { signedIn?: boolean }) {
   const [state, action, pending] = useActionState<EarlyAccessState, FormData>(joinEarlyAccess, { status: "idle" });
   // Controlled, so nothing typed is lost if the form comes back with a message.
   const [email, setEmail] = useState("");
@@ -18,8 +18,8 @@ export function EarlyAccessForm() {
       <div className="site-access-card" role="status">
         <h3>You&apos;re on the list</h3>
         <p>We&apos;ll email you when your spot opens. You can use Amplo with LinkedIn in the meantime.</p>
-        <Link href="/login" className="button">
-          Get started free
+        <Link href={signedIn ? "/onboarding/connect" : "/login"} className="button">
+          {signedIn ? "Back to accounts" : "Get started free"}
         </Link>
       </div>
     );

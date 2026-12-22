@@ -7,6 +7,7 @@ import { saveAvatar } from "@/lib/avatars";
 import { accountsBlocked } from "@/lib/limits";
 import { afterConnect } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { connectProblem, loginStopped } from "@/lib/plain-errors";
 import { requireAdmin } from "@/lib/workspace";
 
 function go(path: string, params: Record<string, string> = {}) {
@@ -23,17 +24,15 @@ export async function GET(request: NextRequest) {
   const fail = (message: string) => go("/onboarding/connect", { error: message });
 
   const liError = params.get("error_description") || params.get("error");
-  if (liError)
-    return fail(
-      liError === "user_cancelled_login" || liError === "user_cancelled_authorize"
-        ? "LinkedIn connection was cancelled."
-        : liError,
-    );
+  if (liError) {
+    console.error("linkedin login stopped", liError);
+    return fail(loginStopped("linkedin", params.get("error")));
+  }
   const code = params.get("code");
   const state = params.get("state");
-  if (!code) return fail("LinkedIn did not send a login code. Please try again.");
+  if (!code) return fail(loginStopped("linkedin", null));
   if (!state || state !== request.cookies.get("stack_li_state")?.value)
-    return fail("The login session expired or didn't match. Please try connecting again.");
+    return fail("That took a little too long, so we stopped to be safe. Try connecting again.");
 
   try {
     const { accessToken, expiresAt } = await exchangeLinkedInCode(code);
@@ -63,6 +62,6 @@ export async function GET(request: NextRequest) {
     return go(await afterConnect(org.id), { connected: `${profile.name} on LinkedIn` });
   } catch (err) {
     console.error("LinkedIn callback failed", err instanceof LinkedInError ? err.details : err);
-    return fail(`Could not finish connecting LinkedIn: ${err instanceof Error ? err.message : "unknown error"}`);
+    return fail(connectProblem("linkedin", err));
   }
 }

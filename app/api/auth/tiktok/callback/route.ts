@@ -8,6 +8,7 @@ import { accountsBlocked } from "@/lib/limits";
 import { afterConnect } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exchangeTikTokCode, getTikTokProfile, TikTokError } from "@/lib/tiktok";
+import { connectProblem, loginStopped } from "@/lib/plain-errors";
 import { requireAdmin } from "@/lib/workspace";
 
 function go(path: string, params: Record<string, string> = {}) {
@@ -24,12 +25,15 @@ export async function GET(request: NextRequest) {
   const fail = (message: string) => go("/onboarding/connect", { error: message });
 
   const ttError = params.get("error_description") || params.get("error");
-  if (ttError) return fail(ttError === "access_denied" ? "TikTok connection was cancelled." : ttError);
+  if (ttError) {
+    console.error("tiktok login stopped", ttError);
+    return fail(loginStopped("tiktok", params.get("error")));
+  }
   const code = params.get("code");
   const state = params.get("state");
-  if (!code) return fail("TikTok did not send a login code. Please try again.");
+  if (!code) return fail(loginStopped("tiktok", null));
   if (!state || state !== request.cookies.get("stack_tt_state")?.value)
-    return fail("The login session expired or didn't match. Please try connecting again.");
+    return fail("That took a little too long, so we stopped to be safe. Try connecting again.");
 
   try {
     const t = await exchangeTikTokCode(code);
@@ -65,6 +69,6 @@ export async function GET(request: NextRequest) {
     return go(await afterConnect(org.id), { connected: `${profile.name} on TikTok` });
   } catch (err) {
     console.error("TikTok callback failed", err instanceof TikTokError ? err.details : err);
-    return fail(`Could not finish connecting TikTok: ${err instanceof Error ? err.message : "unknown error"}`);
+    return fail(connectProblem("tiktok", err));
   }
 }

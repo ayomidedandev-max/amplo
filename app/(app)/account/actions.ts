@@ -21,7 +21,10 @@ export async function saveAccount(_prev: AccountState, formData: FormData): Prom
   if (role.length > 60) return { status: "error", message: "Keep your role under 60 characters." };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ data: { display_name: name, job_title: role || null } });
-  if (error) return { status: "error", message: error.message };
+  if (error) {
+    console.error("[account] save details:", error.message);
+    return { status: "error", message: "Couldn't save your details. Try again." };
+  }
   revalidatePath("/", "layout");
   redirect("/account/edit?saved=1");
 }

@@ -26,7 +26,10 @@ export async function createUploadTicket(organizationId: string, contentType: st
   const folder = ACCEPTED_VIDEOS.includes(contentType) ? "videos" : "originals";
   const path = `${folder}/${organizationId}/${randomUUID()}.${ext}`;
   const { data, error } = await createAdminClient().storage.from("media").createSignedUploadUrl(path);
-  if (error || !data) throw new Error(`Couldn't prepare the upload: ${error?.message ?? "unknown error"}`);
+  if (error || !data) {
+    console.error("[media] prepare upload:", error?.message);
+    throw new Error("Couldn't start the upload. Try again.");
+  }
   return { path, signedUrl: data.signedUrl };
 }
 
@@ -51,7 +54,10 @@ export async function storePublicJpeg(organizationId: string, buffer: Buffer) {
     cacheControl: "31536000",
     upsert: false,
   });
-  if (error) throw new Error(`Upload failed: ${error.message}`);
+  if (error) {
+    console.error("[media] upload:", error.message);
+    throw new Error("The upload didn't finish. Try again.");
+  }
   const { data } = admin.storage.from("media").getPublicUrl(path);
   return { path, publicUrl: data.publicUrl };
 }

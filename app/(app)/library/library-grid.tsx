@@ -1,5 +1,6 @@
 "use client";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { Check, Images, Play, Plus, Trash2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -161,7 +162,10 @@ export function LibraryGrid({
         text: `Added ${res.saved} ${res.saved === 1 ? "item" : "items"} to your Library.`,
       });
     } catch (err) {
-      setMessage({ tone: "error", text: err instanceof Error ? err.message : "Upload failed." });
+      setMessage({
+        tone: "error",
+        text: plainMessage(err, "The upload didn't finish. Check your connection and try again."),
+      });
     } finally {
       setBusy(null);
       if (input.current) input.current.value = "";

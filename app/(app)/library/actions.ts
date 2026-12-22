@@ -1,5 +1,6 @@
 "use server";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
@@ -68,7 +69,7 @@ export async function saveToLibrary(
     }
   } catch (err) {
     revalidatePath("/library");
-    return { ok: false, message: err instanceof Error ? err.message : "Couldn't save to the Library." };
+    return { ok: false, message: plainMessage(err, "Couldn't save to the Library. Try again.") };
   }
   revalidatePath("/library");
   return { ok: true, saved };

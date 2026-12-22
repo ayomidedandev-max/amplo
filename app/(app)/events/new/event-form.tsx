@@ -1,5 +1,6 @@
 "use client";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { ArrowRight, ImagePlus, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import { putWithProgress } from "@/lib/client/upload";
@@ -30,7 +31,7 @@ export function NewEventForm({ minDate }: { minDate: string }) {
       setFlyer({ url, state: "done", path: ticket.path });
     } catch (err) {
       setFlyer(null);
-      setFlyerError(err instanceof Error ? err.message : "Upload failed.");
+      setFlyerError(plainMessage(err, "The upload didn't finish. Check your connection and try again."));
     }
   };
   const clear = () => {

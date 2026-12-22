@@ -1,5 +1,6 @@
 "use client";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { PLATFORM_NAME, accountHandle, accountKind } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
@@ -244,7 +245,12 @@ export function ComposeForm({
       );
       update(photo.id, { upload: { state: "done", path: ticket.path } });
     } catch (err) {
-      update(photo.id, { upload: { state: "error", message: err instanceof Error ? err.message : "Upload failed." } });
+      update(photo.id, {
+        upload: {
+          state: "error",
+          message: plainMessage(err, "The upload didn't finish. Check your connection and try again."),
+        },
+      });
     }
   };
 
@@ -279,7 +285,13 @@ export function ComposeForm({
     } catch (err) {
       setVideo(
         (x) =>
-          x && { ...x, upload: { state: "error", message: err instanceof Error ? err.message : "Upload failed." } },
+          x && {
+            ...x,
+            upload: {
+              state: "error",
+              message: plainMessage(err, "The upload didn't finish. Check your connection and try again."),
+            },
+          },
       );
     }
   };

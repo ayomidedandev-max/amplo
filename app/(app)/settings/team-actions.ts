@@ -38,7 +38,10 @@ export async function createInvite(_prev: InviteState, formData: FormData): Prom
   const { error } = await admin
     .from("invitations")
     .insert({ organization_id: org.id, email, role, token, invited_by: user.id });
-  if (error) return { status: "error", message: `Couldn't create the invite: ${error.message}` };
+  if (error) {
+    console.error("[team] invite:", error.message);
+    return { status: "error", message: "Couldn't create the invite. Try again." };
+  }
   revalidatePath("/settings");
   revalidatePath("/onboarding/team");
   return { status: "created", email, link: `${config.appUrl}/invite/${token}` };

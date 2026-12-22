@@ -54,7 +54,7 @@ export function PublishProgress({
           publishStep(step.variantId).catch((e: unknown): PublishResult => ({
             username: step.name,
             ok: false,
-            error: e instanceof Error ? e.message : "Failed",
+            error: (console.error(e), "We lost the connection. Check Home before trying again, in case it went out."),
           })),
           sleep(1400),
         ]);

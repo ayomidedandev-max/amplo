@@ -1,5 +1,6 @@
 "use server";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { STEP_LABEL, type CampaignStep } from "@/lib/campaign";
@@ -33,7 +34,7 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
       flyer = { ...saved, width: prepared.width, height: prepared.height };
       await deleteOriginal(flyerRef);
     } catch (err) {
-      return { status: "error", message: err instanceof Error ? err.message : "Couldn't process the flyer." };
+      return { status: "error", message: plainMessage(err, "Couldn't process the flyer. Try another picture.") };
     }
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { Camera, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { putWithProgress } from "@/lib/client/upload";
@@ -32,7 +33,7 @@ export function PhotoPicker({
       if (!res.ok) throw new Error(res.message);
       setUrl(res.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(plainMessage(err, "The upload didn't finish. Check your connection and try again."));
     } finally {
       setBusy(null);
     }

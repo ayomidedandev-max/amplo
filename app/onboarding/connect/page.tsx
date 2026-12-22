@@ -1,4 +1,5 @@
 import { facebookOn } from "@/lib/config";
+import { INSTAGRAM_EARLY_ACCESS } from "@/lib/early-access";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -44,8 +45,18 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
             <span>
               Your Instagram is a <b>Business or Creator</b> account.
               <span className="hint" style={{ display: "block" }}>
-                Not sure? In the Instagram app: Settings → Account type and tools.
+                It&apos;s free, and you can switch back any time.
               </span>
+              <details className="fold switch-guide">
+                <summary>How do I switch my account?</summary>
+                <ol>
+                  <li>Open the Instagram app and go to your profile.</li>
+                  <li>Tap the menu, then Settings.</li>
+                  <li>Tap Account type and tools.</li>
+                  <li>Tap Switch to professional account, then pick Creator or Business.</li>
+                </ol>
+                <p className="hint">Already see &quot;Switch to personal account&quot; there? Then you&apos;re set.</p>
+              </details>
             </span>
           </li>
           <li>
@@ -64,6 +75,12 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
             <PlatformBadge platform="instagram" size={22} />
             Connect Instagram
           </a>
+          {INSTAGRAM_EARLY_ACCESS && !accounts?.some((a) => a.platform === "instagram") && (
+            <span className="hint">
+              Instagram is in early access, so it only works if you&apos;ve been invited.{" "}
+              <Link href="/early-access">Ask for a spot</Link>
+            </span>
+          )}
         </div>
         {facebookOn() && (
           <div className="connect-option">

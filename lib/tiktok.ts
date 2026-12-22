@@ -5,6 +5,8 @@ import "server-only";
 import { config } from "@/lib/config";
 
 export class TikTokError extends Error {
+  /** True when the message is the platform's own text. Never show it as is: see lib/plain-errors.ts. */
+  raw = false;
   constructor(
     message: string,
     public code?: string,
@@ -37,6 +39,12 @@ type TokenResponse = {
   scope: string;
 };
 
+function rawError(message: string, code: string | undefined, body: unknown) {
+  const e = new TikTokError(message, code, body);
+  e.raw = true;
+  return e;
+}
+
 async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch(`${API}/oauth/token/`, {
     method: "POST",
@@ -49,7 +57,7 @@ async function tokenRequest(params: Record<string, string>): Promise<TokenRespon
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.access_token)
-    throw new TikTokError(
+    throw rawError(
       body.error_description || body.error || `TikTok login failed (HTTP ${res.status})`,
       body.error,
       body,
@@ -83,11 +91,10 @@ async function api<T>(path: string, accessToken: string, body?: unknown, method 
       privacy_level_option_mismatch:
         "That 'who can see this' option isn't available for this TikTok account. Pick another one.",
     };
-    throw new TikTokError(
-      friendly[code ?? ""] ?? json.error?.message ?? `TikTok returned HTTP ${res.status}`,
-      code,
-      json,
-    );
+    const known = friendly[code ?? ""];
+    throw known
+      ? new TikTokError(known, code, json)
+      : rawError(json.error?.message ?? `TikTok returned HTTP ${res.status}`, code, json);
   }
   return json.data as T;
 }

@@ -9,6 +9,7 @@ import { accountsBlocked } from "@/lib/limits";
 import { afterConnect } from "@/lib/onboarding";
 import { saveAvatar } from "@/lib/avatars";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { connectProblem, loginStopped } from "@/lib/plain-errors";
 import { accountHandle } from "@/lib/platforms";
 import { requireAdmin } from "@/lib/workspace";
 
@@ -25,13 +26,16 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const fail = (message: string) => go("/onboarding/connect", { error: message });
 
-  const metaError = params.get("error_description") || params.get("error");
-  if (metaError) return fail(metaError);
+  const asked = params.get("state")?.startsWith("fb-") ? "facebook" : "instagram";
+  if (params.get("error")) {
+    console.error("Meta login stopped", params.get("error"), params.get("error_description"));
+    return fail(loginStopped(asked, params.get("error")));
+  }
   const code = params.get("code");
   const state = params.get("state");
-  if (!code) return fail("Meta did not send a login code. Please try again.");
+  if (!code) return fail(loginStopped(asked, null));
   if (!state || state !== request.cookies.get("stack_oauth_state")?.value) {
-    return fail("The login session expired or didn't match. Please try connecting again.");
+    return fail("That took a little too long, so we stopped to be safe. Try connecting again.");
   }
 
   try {
@@ -99,6 +103,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     console.error("Meta callback failed", err instanceof MetaError ? err.details : err);
-    return fail(`Could not finish connecting: ${err instanceof Error ? err.message : "unknown error"}`);
+    return fail(connectProblem(asked, err));
   }
 }

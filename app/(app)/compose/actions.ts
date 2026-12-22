@@ -1,5 +1,6 @@
 "use server";
 
+import { plainMessage, publishProblem } from "@/lib/plain-errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CAPTION_LIMIT, captionFor } from "@/lib/captions";
@@ -64,7 +65,7 @@ export async function startUpload(
   try {
     return { ok: true, ...(await createUploadTicket(org.id, contentType)) };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Couldn't start the upload." };
+    return { ok: false, message: plainMessage(err, "Couldn't start the upload. Try again.") };
   }
 }
 
@@ -384,7 +385,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       originalsToDelete.push(ref);
     }
   } catch (err) {
-    return { status: "error", message: err instanceof Error ? err.message : "Couldn't process those photos." };
+    return { status: "error", message: plainMessage(err, "Couldn't process those photos. Try again.") };
   }
 
   // 2. Save the post. The workspace was checked by requireWorkspace() above.
@@ -677,7 +678,7 @@ export async function tiktokCreatorInfo(accountId: string): Promise<TikTokCreato
       maxVideoSeconds: info.max_video_post_duration_sec,
     };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Couldn't reach TikTok." };
+    return { ok: false, message: publishProblem("tiktok", err) };
   }
 }
 

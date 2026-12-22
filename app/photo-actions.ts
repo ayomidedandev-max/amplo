@@ -1,5 +1,6 @@
 "use server";
 
+import { plainMessage } from "@/lib/plain-errors";
 import { revalidatePath } from "next/cache";
 import sharp from "sharp";
 import { ACCEPTED_IMAGES, createUploadTicket, deleteOriginal, downloadOriginal } from "@/lib/media";
@@ -21,7 +22,7 @@ export async function startPhotoUpload(
   try {
     return { ok: true, ...(await createUploadTicket(folder(user.id), contentType)) };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Couldn't start the upload." };
+    return { ok: false, message: plainMessage(err, "Couldn't start the upload. Try again.") };
   }
 }
 
@@ -50,7 +51,7 @@ export async function savePhoto(
     revalidatePath("/", "layout");
     return { ok: true, url };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Couldn't save the photo." };
+    return { ok: false, message: plainMessage(err, "Couldn't save the photo. Try again.") };
   }
 }
 
