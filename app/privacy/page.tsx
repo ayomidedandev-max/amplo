@@ -18,6 +18,11 @@ export default function Privacy() {
           deletes the stored token, and you can remove {APP_NAME}&apos;s access from your Instagram or Facebook
           settings.
         </p>
+        <p>
+          If you ask for early access on our website, we keep your email address, your organization&apos;s name if you
+          give it, and the platforms you pick. We only use them to contact you about {APP_NAME}, and we delete them if
+          you ask.
+        </p>
         <p>Questions: contact the {APP_NAME} team.</p>
       </div>
     </main>

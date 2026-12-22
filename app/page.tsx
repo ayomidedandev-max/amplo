@@ -5,13 +5,17 @@ import {
   ArrowRight,
   BellRing,
   CalendarDays,
+  CalendarHeart,
+  Captions,
   Check,
+  FileClock,
   Images,
   KeyRound,
   Send,
   Sparkles,
   WandSparkles,
 } from "lucide-react";
+import { EarlyAccessForm } from "@/components/early-access-form";
 import { Logo } from "@/components/logo";
 import { PlatformBadge } from "@/components/account-avatar";
 import { Shape } from "@/components/shapes";
@@ -22,7 +26,7 @@ import { getUser } from "@/lib/workspace";
 export const metadata = {
   title: { absolute: `${APP_NAME}: Write once. Post everywhere.` },
   description:
-    "Plan, schedule and publish to Instagram, LinkedIn and TikTok from one place. Built for teams, priced in naira.",
+    "Plan, schedule and publish your social media from one place, as a team. Built for organizations and their events.",
 };
 
 const FEATURES = [
@@ -32,9 +36,34 @@ const FEATURES = [
     body: "Write one post, pick your accounts and a time. Amplo publishes it right on time, even when your phone is off.",
   },
   {
+    icon: Captions,
+    title: "The right caption for each platform",
+    body: "Use one caption everywhere, or change it per platform. Turn hashtags on or off, and preview each post before it goes out.",
+  },
+  {
+    icon: CalendarHeart,
+    title: "Event pages",
+    body: "Give every event its own page and plan its posts in one place. If the date moves, its scheduled posts move too.",
+  },
+  {
     icon: CalendarDays,
     title: "Your month at a glance",
     body: "A calendar of everything planned, posted and coming up, so nothing clashes and nothing is forgotten.",
+  },
+  {
+    icon: KeyRound,
+    title: "Your team, no shared passwords",
+    body: "Connect accounts once. Teammates post without ever seeing a password, and handovers stay painless when roles change.",
+  },
+  {
+    icon: Images,
+    title: "One library for your media",
+    body: "Upload photos and videos once, then reuse them in any post. Tidy up in a tap when you're done.",
+  },
+  {
+    icon: FileClock,
+    title: "Drafts and saved hashtags",
+    body: "Start a post now and finish it later. Save the hashtags you use most and add them in a tap.",
   },
   {
     icon: WandSparkles,
@@ -48,23 +77,13 @@ const FEATURES = [
     soon: true,
     body: "Stuck on words? Describe the vibe in a line and get a caption that fits your photo and your platforms.",
   },
-  {
-    icon: KeyRound,
-    title: "Your team, no shared passwords",
-    body: "Connect accounts once. Teammates post without ever seeing a password, and handovers stay painless when roles change.",
-  },
-  {
-    icon: Images,
-    title: "One library for your media",
-    body: "Upload photos and videos once, then reuse them in any post. Tidy up in a tap when you're done.",
-  },
 ];
 
 const STEPS = [
   { title: "Create your workspace", body: "Add your organization's name and logo. It takes a minute." },
   {
     title: "Connect your accounts",
-    body: "Link Instagram, LinkedIn and TikTok with their official sign-in.",
+    body: "Link LinkedIn with its official sign-in today. Instagram and TikTok are opening to early access users first.",
   },
   { title: "Plan, schedule, relax", body: "Write once, pick a time, and let Amplo post it for you." },
 ];
@@ -75,7 +94,7 @@ const PLANS = [
     price: "₦0",
     note: "For trying Amplo and small groups",
     items: [
-      "Post to Instagram, LinkedIn and TikTok",
+      "Post to every platform that's open to you",
       "2 workspaces, 3 accounts in each",
       "You plus 2 teammates",
       "10 posts scheduled ahead at a time",
@@ -125,7 +144,7 @@ const FAQS = [
   },
   {
     q: "Which platforms can I post to?",
-    a: "Instagram, LinkedIn profiles and TikTok. Facebook Pages, Threads and YouTube Shorts are planned next, and X is planned for the Team plan.",
+    a: "LinkedIn profiles are open to everyone. Instagram and TikTok are in early access while those platforms review Amplo, so ask for a spot and we'll let you know when yours opens. Facebook Pages, Threads and YouTube Shorts are planned next, and X is planned for the Team plan.",
   },
   {
     q: "Does it work on my phone?",
@@ -191,7 +210,7 @@ function HeroVisual() {
         </span>
       </div>
       <div className="site-float site-float-2">
-        <span className="site-float-tag">Campaign Studio+</span>
+        <span className="site-float-tag">Campaign Studio+ (coming soon)</span>
         <b>Committee hype Reel</b>
         <span>3 members, 3 seconds each, end on the flyer.</span>
       </div>
@@ -233,28 +252,31 @@ export default async function Landing() {
             <span className="site-eyebrow">Social media made simple for teams</span>
             <h1>Write once. Post everywhere.</h1>
             <p>
-              Plan, schedule and publish to Instagram, LinkedIn and TikTok from one place. Bring your whole team, plan
-              entire event campaigns with AI, and pay in naira.
+              Plan, schedule and publish your social media from one place. Bring your whole team, and give every event
+              its own plan.
             </p>
             <div className="site-hero-cta">
               <Link href="/login" className="button site-btn-light">
                 Get started free <ArrowRight aria-hidden="true" />
               </Link>
-              <a href="#features" className="button site-btn-outline">
-                See how it works
+              <a href="#early-access" className="button site-btn-outline">
+                Get early access
               </a>
             </div>
-            <p className="site-hero-small">Free plan. No card needed.</p>
+            <p className="site-hero-small">
+              Free for now. LinkedIn is open to everyone; Instagram and TikTok are in early access.
+            </p>
           </div>
           <HeroVisual />
         </section>
 
         <section className="site-platforms" aria-label="Supported platforms">
           <span className="site-platforms-label">Posts to</span>
-          {["instagram", "linkedin", "tiktok"].map((p) => (
+          {["linkedin", "instagram", "tiktok"].map((p) => (
             <span key={p} className="site-platform">
               <PlatformBadge platform={p} size={26} />
-              {p === "linkedin" ? "LinkedIn" : p === "tiktok" ? "TikTok" : p[0].toUpperCase() + p.slice(1)}
+              {p === "linkedin" ? "LinkedIn" : p === "tiktok" ? "TikTok" : "Instagram"}
+              {p !== "linkedin" && <span className="site-soon">Early access</span>}
             </span>
           ))}
           <span className="site-platform soon">Facebook Pages, Threads and YouTube Shorts coming soon</span>
@@ -363,7 +385,7 @@ export default async function Landing() {
           <div className="site-local-grid">
             <div>
               <b>Priced in naira</b>
-              <span>No dollar cards needed. Pay by card, bank transfer or USSD.</span>
+              <span>No dollar cards needed. When payments open, pay by card, bank transfer or USSD.</span>
             </div>
             <div>
               <b>Invite on WhatsApp</b>
@@ -403,12 +425,27 @@ export default async function Landing() {
                     </li>
                   ))}
                 </ul>
-                <Link href="/login" className={`button block${p.featured ? "" : " secondary"}`}>
-                  {p.name === "Free" ? "Start free" : `Choose ${p.name}`}
-                </Link>
+                {p.name === "Free" ? (
+                  <Link href="/login" className="button block">
+                    Start free
+                  </Link>
+                ) : (
+                  <span className="site-plan-soon">Coming soon</span>
+                )}
               </article>
             ))}
           </div>
+        </section>
+
+        <section className="site-section site-access" id="early-access">
+          <div className="site-head">
+            <h2>Get early access</h2>
+            <p>
+              Instagram and TikTok are opening a few people at a time. Tell us what you use and we&apos;ll email you
+              when there&apos;s a spot.
+            </p>
+          </div>
+          <EarlyAccessForm />
         </section>
 
         <section className="site-section site-faq" id="faq">
