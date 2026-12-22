@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { saveAvatar } from "@/lib/avatars";
 import { config } from "@/lib/config";
 import { encrypt } from "@/lib/crypto";
+import { accountsBlocked } from "@/lib/limits";
 import { afterConnect } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exchangeTikTokCode, getTikTokProfile, TikTokError } from "@/lib/tiktok";
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
     if (!needed.every((s) => granted.includes(s)))
       return fail(`${APP_NAME} needs permission to post. Connect TikTok again and leave every box ticked.`);
     const profile = await getTikTokProfile(t.access_token);
+    const full = await accountsBlocked(org.id, "tiktok", [t.open_id]);
+    if (full) return fail(full);
     const { data: saved, error } = await createAdminClient()
       .from("social_accounts")
       .upsert(

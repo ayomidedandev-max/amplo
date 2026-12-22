@@ -1,7 +1,7 @@
 // Runs every 15 minutes (database timer):
 // 1. checks recently published posts still exist on Instagram and Facebook,
 // 2. moves posts deleted there into "Recently deleted",
-// 3. permanently removes posts that have been in "Recently deleted" for over 7 days.
+// 3. permanently removes posts that have been in "Recently deleted" for over 7 days (30 on paid plans).
 import { PLATFORM_NAME, accountHandle } from "@/lib/platforms";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidCronRequest } from "@/lib/cron-secret";
@@ -9,6 +9,8 @@ import { decrypt } from "@/lib/crypto";
 import { pagePostExists } from "@/lib/facebook";
 import { instagramMediaExists } from "@/lib/meta";
 import { refreshProfiles } from "@/lib/avatars";
+import { keepDeletedDays, paidWorkspaceIds } from "@/lib/limits";
+import { PLAN_LIMITS } from "@/lib/plans";
 import { notify, snippet } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -92,7 +94,7 @@ export async function POST(request: NextRequest) {
         await notify(moved[0].organization_id, {
           type: "removed_on_platform",
           title: `A post was deleted on ${where}`,
-          body: `“${snippet(moved[0].caption, 60)}” is gone from ${where}. It's in Recently deleted for 7 days if you want to post it again.`,
+          body: `“${snippet(moved[0].caption, 60)}” is gone from ${where}. It's in Recently deleted for ${await keepDeletedDays(moved[0].organization_id)} days if you want to post it again.`,
           link: "/home",
         });
     }
@@ -170,15 +172,26 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // 3. Permanently remove posts deleted more than 7 days ago, including their photos.
-  const cutoff = new Date(now.getTime() - 7 * DAY).toISOString();
-  const { data: expired } = await admin
-    .from("posts")
-    .select("id, media(storage_path)")
-    .lt("deleted_at", cutoff)
-    .limit(100);
+  // 3. Permanently remove posts deleted more than 7 days ago (30 on paid plans), including their photos.
+  const ago = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
+  const old = (days: number) =>
+    admin.from("posts").select("id, media(storage_path)").lt("deleted_at", ago(days)).limit(100);
+  let expired: { id: string; media: unknown }[] = [];
+  try {
+    const paid = await paidWorkspaceIds();
+    const { data: seven } = await (paid.length
+      ? old(PLAN_LIMITS.free.keepDeletedDays).not("organization_id", "in", `(${paid.join(",")})`)
+      : old(PLAN_LIMITS.free.keepDeletedDays));
+    const { data: thirty } = paid.length
+      ? await old(PLAN_LIMITS.pro.keepDeletedDays).in("organization_id", paid)
+      : { data: [] };
+    expired = [...(seven ?? []), ...(thirty ?? [])];
+  } catch (err) {
+    // Can't tell who's on a paid plan: remove nothing this time rather than something too early.
+    console.error("[sync] plan lookup failed", err);
+  }
   let purged = 0;
-  for (const p of expired ?? []) {
+  for (const p of expired) {
     const paths = ((p.media ?? []) as { storage_path: string }[]).map((m) => m.storage_path);
     // Only delete a file if no other post (e.g. a "Post again" copy) still uses it.
     const { data: shared } = paths.length

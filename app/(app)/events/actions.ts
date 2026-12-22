@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { STEP_LABEL, type CampaignStep } from "@/lib/campaign";
 import { applyEventChange, type EventRow } from "@/lib/events";
 import { deleteOriginal, downloadOriginal, prepareForInstagram, storePublicJpeg } from "@/lib/media";
+import { blockedBy, roomFor } from "@/lib/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { readDetails } from "@/lib/event-details";
@@ -19,6 +20,8 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
   const { user, org } = await requireWorkspace();
   const details = readDetails(formData, org.timezone);
   if ("error" in details) return { status: "error", message: details.error! };
+  const full = details.startsAt > new Date() ? await blockedBy("events", org.id) : null;
+  if (full) return { status: "error", message: full };
   const flyerRef = String(formData.get("flyer") || "");
 
   // The flyer is kept whole (never cropped) and stored once; every post shares it.
@@ -85,6 +88,11 @@ export async function updateEvent(formData: FormData) {
   const details = readDetails(formData, found.org.timezone);
   if ("error" in details) back(found.event.id, details.error);
   const d = details as Exclude<typeof details, { error: string }>;
+  // Moving a past event into the future makes it an upcoming one again.
+  if (new Date(found.event.starts_at) <= new Date() && d.startsAt > new Date()) {
+    const full = await blockedBy("events", found.org.id);
+    if (full) back(found.event.id, full);
+  }
   const { data: after } = await createAdminClient()
     .from("events")
     .update({
@@ -136,6 +144,8 @@ export async function scheduleStep(formData: FormData) {
   const label = STEP_LABEL[post.campaign_step as CampaignStep] ?? "This post";
   const problem = blocker(post);
   if (problem) back(eventId, `${label} ${problem}.`);
+  const full = post.status === "draft" ? await blockedBy("scheduled", found!.org.id) : null;
+  if (full) back(eventId, full);
   await createAdminClient()
     .from("posts")
     .update({ status: "scheduled", updated_at: new Date().toISOString() })
@@ -174,7 +184,14 @@ export async function scheduleAll(formData: FormData) {
     .eq("event_id", eventId)
     .eq("status", "draft")
     .is("deleted_at", null);
-  const ready = (drafts ?? []).filter((p) => !blocker(p));
+  const allReady = (drafts ?? [])
+    .filter((p) => !blocker(p))
+    .sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
+  // The plan may only have room for some of them: the soonest go first.
+  const room = await roomFor("scheduled", found.org.id);
+  const ready = allReady.slice(0, Math.min(allReady.length, room.left));
+  if (allReady.length && !ready.length) back(eventId, room.message);
+  const overLimit = allReady.length - ready.length;
   if (ready.length)
     await createAdminClient()
       .from("posts")
@@ -184,12 +201,12 @@ export async function scheduleAll(formData: FormData) {
         ready.map((p) => p.id),
       )
       .eq("status", "draft");
-  const skipped = (drafts ?? []).length - ready.length;
+  const skipped = (drafts ?? []).length - allReady.length;
   back(
     eventId,
     ready.length === 0
       ? "Nothing was ready to schedule. Check the notes on each post."
-      : `Scheduled ${ready.length} post${ready.length === 1 ? "" : "s"}.${skipped ? ` ${skipped} still need${skipped === 1 ? "s" : ""} attention.` : ""}`,
+      : `Scheduled ${ready.length} post${ready.length === 1 ? "" : "s"}.${skipped ? ` ${skipped} still need${skipped === 1 ? "s" : ""} attention.` : ""}${overLimit ? ` ${overLimit} didn't fit. ${room.message}` : ""}`,
   );
 }
 

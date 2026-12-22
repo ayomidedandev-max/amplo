@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { encrypt } from "@/lib/crypto";
 import { exchangeLinkedInCode, getLinkedInProfile, LinkedInError } from "@/lib/linkedin";
 import { saveAvatar } from "@/lib/avatars";
+import { accountsBlocked } from "@/lib/limits";
 import { afterConnect } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/workspace";
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
   try {
     const { accessToken, expiresAt } = await exchangeLinkedInCode(code);
     const profile = await getLinkedInProfile(accessToken);
+    const full = await accountsBlocked(org.id, "linkedin", [profile.id]);
+    if (full) return fail(full);
     const { data: saved, error } = await createAdminClient()
       .from("social_accounts")
       .upsert(

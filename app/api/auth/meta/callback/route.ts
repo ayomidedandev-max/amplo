@@ -5,6 +5,7 @@ import { config } from "@/lib/config";
 import { encrypt } from "@/lib/crypto";
 import { getPages, longLivedToken } from "@/lib/facebook";
 import { exchangeCode, getInstagramAccounts, MetaError } from "@/lib/meta";
+import { accountsBlocked } from "@/lib/limits";
 import { afterConnect } from "@/lib/onboarding";
 import { saveAvatar } from "@/lib/avatars";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -60,6 +61,12 @@ export async function GET(request: NextRequest) {
           : "No Instagram professional account was shared. Check it's a Business or Creator account and that you ticked it during login.",
       );
     }
+    const full = await accountsBlocked(
+      org.id,
+      platform,
+      accounts.map((a) => a.id),
+    );
+    if (full) return fail(full);
     const { error } = await admin.from("social_accounts").upsert(
       accounts.map((a) => ({
         organization_id: org.id,

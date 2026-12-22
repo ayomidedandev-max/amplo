@@ -18,6 +18,7 @@ import {
 } from "@/lib/media";
 import { accountHandle } from "@/lib/platforms";
 import { type PublishResult } from "@/lib/publisher";
+import { blockedBy } from "@/lib/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone, zonedTimeToUtc } from "@/lib/time";
@@ -58,6 +59,8 @@ export async function startUpload(
         ? "That video is over 50 MB. Export it smaller (1080p is plenty) and try again."
         : "That photo is over 50 MB. Choose a smaller one.",
     };
+  const full = await blockedBy("storageGb", org.id, size / 1024 ** 3);
+  if (full) return { ok: false, message: full };
   try {
     return { ok: true, ...(await createUploadTicket(org.id, contentType)) };
   } catch (err) {
@@ -219,6 +222,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
   // Editing a scheduled post? Make sure it's ours and hasn't started publishing.
   const editId = String(formData.get("edit_post_id") || "");
   const supabase = await createClient();
+  let alreadyScheduled = false;
   let existingMedia: {
     id: string;
     storage_path: string;
@@ -241,11 +245,18 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     if (!["scheduled", "draft", "failed"].includes(editing.status)) {
       return { status: "error", message: "This post has already started publishing, so it can't be edited any more." };
     }
+    alreadyScheduled = editing.status === "scheduled";
     const { data } = await admin
       .from("media")
       .select("id, storage_path, public_url, width, height, bytes, kind, mime_type, duration_seconds")
       .eq("post_id", editId);
     existingMedia = (data ?? []) as typeof existingMedia;
+  }
+
+  // Scheduling one more? A post that's already scheduled keeps its place.
+  if (scheduledAt && !asDraft && !alreadyScheduled) {
+    const full = await blockedBy("scheduled", org.id);
+    if (full) return { status: "error", message: full };
   }
 
   // Photos and videos picked from the Library ("library:<mediaId>").
@@ -541,6 +552,8 @@ export async function saveHashtagSet(
   const label = name.trim().slice(0, 40);
   if (!label) return { ok: false, message: "Give the set a name." };
   if (clean.length === 0) return { ok: false, message: "Add some hashtags first." };
+  const full = await blockedBy("hashtagSets", org.id);
+  if (full) return { ok: false, message: full };
   const { data, error } = await createAdminClient()
     .from("hashtag_sets")
     .insert({ organization_id: org.id, name: label, tags: clean, created_by: user.id })

@@ -1,3 +1,4 @@
+import { keepDeletedDays } from "@/lib/limits";
 import { countdownLabel } from "@/lib/countdown";
 import { homeGreeting } from "@/lib/greetings";
 import { Shape, EmptyState } from "@/components/shapes";
@@ -272,6 +273,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
 
   // "Finish setting up": admins see the workspace steps too; editors just their own.
   const isAdmin = org.role === "admin";
+  const keepDays = await keepDeletedDays(org.id);
   const [{ count: memberCount }, { count: inviteCount }] = isAdmin
     ? await Promise.all([
         supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("organization_id", org.id),
@@ -544,7 +546,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                             {removedOnPlatform(p) && <PostAgainButton id={p.id} />}
                           </div>
                         </div>
-                        <PostMenu id={p.id} />
+                        <PostMenu id={p.id} keepDays={keepDays} />
                       </li>
                     );
                   })}
@@ -558,7 +560,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                   <h2>Recently deleted</h2>
                   <span className="pill">{deleted.length}</span>
                 </summary>
-                <p className="small muted">Posts here are removed from {APP_NAME} for good after 7 days.</p>
+                <p className="small muted">
+                  Posts here are removed from {APP_NAME} for good after {keepDays} days.
+                </p>
                 <ul className="list">
                   {(deleted as unknown as Post[]).map((p) => (
                     <li key={p.id}>
@@ -694,7 +698,7 @@ function PostAgainButton({ id }: { id: string }) {
 }
 
 /** "⋯" menu on each recent post: Archive or Delete (the app only; Instagram isn't touched). */
-function PostMenu({ id }: { id: string }) {
+function PostMenu({ id, keepDays }: { id: string; keepDays: number }) {
   return (
     <details className="menu">
       <summary aria-label="More actions">
@@ -714,7 +718,7 @@ function PostMenu({ id }: { id: string }) {
           <button type="submit" role="menuitem" className="menu-item danger-text">
             <Trash2 aria-hidden="true" />
             Delete from {APP_NAME}
-            <span className="hint">Kept 7 days. Instagram isn&apos;t changed.</span>
+            <span className="hint">Kept {keepDays} days. Instagram isn&apos;t changed.</span>
           </button>
         </form>
       </div>

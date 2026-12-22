@@ -1,3 +1,4 @@
+import { limitsOn } from "@/lib/limits";
 import { cookies } from "next/headers";
 import { AccountMenu } from "@/components/account-menu";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     role: org.role === "admin" ? "Admin" : "Editor",
     orgName: org.name,
     isAdmin: org.role === "admin",
+    showPlan: limitsOn(),
     theme: (themeCookie === "light" || themeCookie === "dark" ? themeCookie : "auto") as "auto" | "light" | "dark",
   };
   const workspaces = (await listWorkspaces(user.id)).map((w) => ({

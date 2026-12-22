@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { config } from "@/lib/config";
+import { blockedBy, passOnOwnership } from "@/lib/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listWorkspaces, requireAdmin, requireUser, setActiveWorkspace } from "@/lib/workspace";
 
@@ -31,6 +32,8 @@ export async function createInvite(_prev: InviteState, formData: FormData): Prom
   }
   // Replace any older unused invite for the same address.
   await admin.from("invitations").delete().eq("organization_id", org.id).eq("email", email).is("accepted_at", null);
+  const full = await blockedBy("teammates", org.id);
+  if (full) return { status: "error", message: full };
   const token = randomBytes(24).toString("base64url");
   const { error } = await admin
     .from("invitations")
@@ -81,6 +84,7 @@ export async function removeMember(formData: FormData) {
     redirect("/settings?error=" + encodeURIComponent("You can't remove yourself here. Use “Leave workspace” instead."));
   }
   await createAdminClient().from("memberships").delete().eq("organization_id", org.id).eq("user_id", memberId);
+  await passOnOwnership(org.id, memberId);
   revalidatePath("/settings");
 }
 
@@ -96,6 +100,7 @@ export async function leaveWorkspace(formData: FormData) {
     );
   }
   await createAdminClient().from("memberships").delete().eq("organization_id", orgId).eq("user_id", user.id);
+  await passOnOwnership(orgId, user.id);
   redirect("/home");
 }
 

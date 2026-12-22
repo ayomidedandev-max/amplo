@@ -7274,3 +7274,39 @@ input[type="time"]::-webkit-date-and-time-value {
     animation: none;
   }
 }
+
+/* Plan and usage */
+.usage {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.usage li {
+  display: grid;
+  gap: 8px;
+}
+.usage-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.usage-line b {
+  white-space: nowrap;
+}
+.usage-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent, #6c3bff) 16%, transparent);
+  overflow: hidden;
+}
+.usage-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent, #6c3bff);
+}
+.usage-bar.full span {
+  background: #ff5a5f;
+}

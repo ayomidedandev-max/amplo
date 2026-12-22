@@ -13,10 +13,15 @@ export async function aiUsedToday(organizationId: string) {
   return count ?? 0;
 }
 
-export async function recordAiUse(organizationId: string, userId: string, units = 1) {
+export async function recordAiUse(
+  organizationId: string,
+  userId: string,
+  units = 1,
+  kind: "caption" | "studio" = "caption",
+) {
   await createAdminClient()
     .from("ai_requests")
-    .insert(Array.from({ length: units }, () => ({ organization_id: organizationId, user_id: userId })));
+    .insert(Array.from({ length: units }, () => ({ organization_id: organizationId, user_id: userId, kind })));
 }
 
 type Block = { type: string; text?: string };

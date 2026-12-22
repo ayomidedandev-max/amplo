@@ -4,6 +4,7 @@ import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { displayName } from "@/lib/names";
+import { seatBlocked } from "@/lib/limits";
 import { notify } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUser, listWorkspaces, setActiveWorkspace } from "@/lib/workspace";
@@ -37,6 +38,7 @@ async function acceptInvite(formData: FormData) {
   const invite = await loadInvite(token);
   if (!invite || invite.accepted_at || new Date(invite.expires_at as string) < new Date()) redirect(`/invite/${token}`);
   if (invite.email.toLowerCase() !== (user.email ?? "").toLowerCase()) redirect(`/invite/${token}`);
+  if (await seatBlocked(invite.organization_id as string, user.id)) redirect(`/invite/${token}?full=1`);
   const admin = createAdminClient();
   await admin
     .from("memberships")
@@ -62,7 +64,8 @@ async function acceptInvite(formData: FormData) {
   redirect("/home");
 }
 
-export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
+export default async function InvitePage({ params, searchParams }: PageProps<"/invite/[token]">) {
+  const full = (await searchParams).full === "1";
   const { token } = await params;
   const invite = await loadInvite(token);
   const user = await getUser();
@@ -114,6 +117,11 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       <p className="muted">
         {invite.inviter ? <b>{invite.inviter}</b> : "Someone"} invited <b>{invite.email}</b> to join as {roleText}.
       </p>
+      {full && (
+        <p className="notice error" role="alert">
+          This workspace&apos;s team is full. Ask whoever invited you to make room, then open this link again.
+        </p>
+      )}
     </div>
   );
 

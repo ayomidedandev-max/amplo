@@ -2,6 +2,7 @@
 
 import { PLATFORM_NAME } from "@/lib/platforms";
 import { orgKindLabel } from "@/lib/org-kinds";
+import { blockedBy } from "@/lib/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireWorkspace } from "@/lib/workspace";
 
@@ -29,6 +30,9 @@ export async function suggestCaption(input: {
     .slice(0, 2200);
   if (!note && !current && !input.image)
     return { ok: false, message: "Add a short note about the post first, so there's something to go on." };
+
+  const full = await blockedBy("aiCaptions", org.id);
+  if (full) return { ok: false, message: full };
 
   const admin = createAdminClient();
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -102,7 +106,7 @@ export async function suggestCaption(input: {
       .trim()
       .replace(/^["“]|["”]$/g, "");
     if (!caption) return { ok: false, message: "Couldn't write a caption just now. Please try again." };
-    await admin.from("ai_requests").insert({ organization_id: org.id, user_id: user.id });
+    await admin.from("ai_requests").insert({ organization_id: org.id, user_id: user.id, kind: "caption" });
     return { ok: true, caption: caption.slice(0, 2200) };
   } catch (err) {
     console.error("[ai] caption error:", err);

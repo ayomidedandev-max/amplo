@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { AI_DAILY_LIMIT, aiUsedToday, askClaude, recordAiUse } from "@/lib/ai";
+import { blockedBy } from "@/lib/limits";
 import { HYPE_SYSTEM, hypePrompt, parseHype } from "@/lib/hype";
 import { orgKindLabel } from "@/lib/org-kinds";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -53,6 +54,8 @@ async function eventAccounts(admin: ReturnType<typeof createAdminClient>, orgId:
  */
 async function planEvent(eventId: string, preferences: string | null) {
   const { user, org, admin, event } = await loadEvent(eventId);
+  const full = await blockedBy("studioPlans", org.id);
+  if (full) return full;
   if ((await aiUsedToday(org.id)) + PLAN_UNITS > AI_DAILY_LIMIT)
     return "This workspace has used today's AI allowance. Try again tomorrow.";
 
@@ -116,7 +119,7 @@ async function planEvent(eventId: string, preferences: string | null) {
     .from("events")
     .update({ plan_trends: plan.trends || null, plan_generated_at: new Date().toISOString() })
     .eq("id", eventId);
-  await recordAiUse(org.id, user.id, PLAN_UNITS);
+  await recordAiUse(org.id, user.id, PLAN_UNITS, "studio");
   return `Your Campaign Studio+ plan is ready: ${plan.items.length} ideas. Add the ones you like to your calendar.`;
 }
 
@@ -135,6 +138,8 @@ export async function createStudioCampaign(_prev: StudioState, formData: FormDat
   const { user, org } = await requireWorkspace();
   const details = readDetails(formData, org.timezone);
   if ("error" in details) return { status: "error", message: details.error! };
+  const full = (await blockedBy("studioPlans", org.id)) ?? (await blockedBy("events", org.id));
+  if (full) return { status: "error", message: full };
   if ((await aiUsedToday(org.id)) + PLAN_UNITS > AI_DAILY_LIMIT)
     return { status: "error", message: "This workspace has used today's AI allowance. Try again tomorrow." };
   const kinds = formData.getAll("kinds").map(String).filter(Boolean).slice(0, 8).join(", ");

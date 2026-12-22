@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronRight, LogOut, Settings, Shield, UserRound, X } from "lucide-react";
+import { Building2, ChevronRight, Gauge, LogOut, Settings, Shield, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -23,6 +23,7 @@ export function AccountMenu({
   role,
   orgName,
   isAdmin,
+  showPlan,
   theme,
 }: {
   className: string;
@@ -33,6 +34,7 @@ export function AccountMenu({
   role: string;
   orgName: string;
   isAdmin: boolean;
+  showPlan: boolean;
   theme: Theme;
 }) {
   const [open, setOpen] = useState(false);
@@ -153,6 +155,7 @@ export function AccountMenu({
                   "Workspaces",
                   isAdmin ? "Switch, edit, create or delete" : "Switch, create or leave",
                 )}
+                {showPlan && item("/account/plan", Gauge, "Plan and usage", "What you have and what's left")}
                 {item("/settings", Settings, "Settings", "Accounts, team and hashtags")}
               </nav>
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { deleteOriginal, downloadOriginal } from "@/lib/media";
+import { workspaceBlocked } from "@/lib/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ORG_KIND_VALUES } from "@/lib/org-kinds";
@@ -66,6 +67,8 @@ export async function saveWorkspace(_prev: WorkspaceState, formData: FormData): 
   const kind_other = kind === "other" ? kindOther : null;
 
   if (!existing) {
+    const full = await workspaceBlocked(user.id);
+    if (full) return { status: "error", message: full };
     const supabase = await createClient();
     const { data: orgId, error } = await supabase.rpc("create_organization", {
       p_name: name,
