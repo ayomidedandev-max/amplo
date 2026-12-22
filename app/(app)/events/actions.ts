@@ -20,7 +20,6 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
   const details = readDetails(formData, org.timezone);
   if ("error" in details) return { status: "error", message: details.error! };
   const flyerRef = String(formData.get("flyer") || "");
-  const supabase = await createClient();
 
   // The flyer is kept whole (never cropped) and stored once; every post shares it.
   let flyer: { path: string; publicUrl: string; width: number; height: number } | null = null;
@@ -35,7 +34,7 @@ export async function createEvent(_prev: EventFormState, formData: FormData): Pr
     }
   }
 
-  const { data: event, error } = await supabase
+  const { data: event, error } = await createAdminClient()
     .from("events")
     .insert({
       organization_id: org.id,
@@ -86,7 +85,7 @@ export async function updateEvent(formData: FormData) {
   const details = readDetails(formData, found.org.timezone);
   if ("error" in details) back(found.event.id, details.error);
   const d = details as Exclude<typeof details, { error: string }>;
-  const { data: after } = await found.supabase
+  const { data: after } = await createAdminClient()
     .from("events")
     .update({
       name: d.name,
@@ -100,6 +99,7 @@ export async function updateEvent(formData: FormData) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", found.event.id)
+    .eq("organization_id", found.org.id)
     .select(EVENT_COLS)
     .single();
   if (after) await applyEventChange(found.event, after as EventRow, found.org.timezone);
@@ -199,8 +199,9 @@ export async function deleteEvent(formData: FormData) {
   if (!found) redirect("/events");
   const admin = createAdminClient();
   await admin.from("posts").delete().eq("event_id", found.event.id).in("status", ["draft", "scheduled"]);
-  await found.supabase.from("events").delete().eq("id", found.event.id);
-  if (found.event.flyer_path) {
+  await admin.from("events").delete().eq("id", found.event.id).eq("organization_id", found.org.id);
+  // Only ever delete files from this workspace's own folder.
+  if (found.event.flyer_path?.startsWith(`${found.org.id}/`)) {
     const { data: used } = await admin.from("media").select("id").eq("storage_path", found.event.flyer_path).limit(1);
     if (!used?.length) await admin.storage.from("media").remove([found.event.flyer_path]);
   }

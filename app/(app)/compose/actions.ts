@@ -238,7 +238,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       .eq("organization_id", org.id)
       .maybeSingle();
     if (!editing || editing.deleted_at) return { status: "error", message: "That post no longer exists." };
-    if (editing.status !== "scheduled" && editing.status !== "draft") {
+    if (!["scheduled", "draft", "failed"].includes(editing.status)) {
       return { status: "error", message: "This post has already started publishing, so it can't be edited any more." };
     }
     const { data } = await admin
@@ -376,7 +376,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     return { status: "error", message: err instanceof Error ? err.message : "Couldn't process those photos." };
   }
 
-  // 2. Save the post. A new post is created as the signed-in person (RLS checks the workspace).
+  // 2. Save the post. The workspace was checked by requireWorkspace() above.
   //    An edit only goes through if the post is still "scheduled" (the timer may have just picked it up).
   let postId: string;
   if (editId) {
@@ -426,7 +426,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
     }
     await admin.from("post_variants").delete().eq("post_id", postId).neq("status", "published");
   } else {
-    const { data: post, error: postErr } = await supabase
+    const { data: post, error: postErr } = await admin
       .from("posts")
       .insert({
         organization_id: org.id,
@@ -541,8 +541,7 @@ export async function saveHashtagSet(
   const label = name.trim().slice(0, 40);
   if (!label) return { ok: false, message: "Give the set a name." };
   if (clean.length === 0) return { ok: false, message: "Add some hashtags first." };
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data, error } = await createAdminClient()
     .from("hashtag_sets")
     .insert({ organization_id: org.id, name: label, tags: clean, created_by: user.id })
     .select("id, name, tags")

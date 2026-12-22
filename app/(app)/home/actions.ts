@@ -16,7 +16,8 @@ async function ownPost(id: string) {
     .eq("id", id)
     .eq("organization_id", org.id)
     .maybeSingle();
-  return data ? { post: data, supabase } : null;
+  // Reads go through the person's own access; writes through the server, limited to this workspace.
+  return data ? { post: data, orgId: org.id, admin: createAdminClient() } : null;
 }
 
 const refresh = () => revalidatePath("/home");
@@ -41,16 +42,32 @@ export async function archivePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
   const at = new Date().toISOString();
-  await found.supabase.from("posts").update({ archived_at: at }).eq("id", found.post.id);
-  await found.supabase.from("posts").update({ archived_at: at }).eq("parent_post_id", found.post.id);
+  await found.admin
+    .from("posts")
+    .update({ archived_at: at })
+    .eq("organization_id", found.orgId)
+    .eq("id", found.post.id);
+  await found.admin
+    .from("posts")
+    .update({ archived_at: at })
+    .eq("organization_id", found.orgId)
+    .eq("parent_post_id", found.post.id);
   refresh();
 }
 
 export async function unarchivePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
-  await found.supabase.from("posts").update({ archived_at: null }).eq("id", found.post.id);
-  await found.supabase.from("posts").update({ archived_at: null }).eq("parent_post_id", found.post.id);
+  await found.admin
+    .from("posts")
+    .update({ archived_at: null })
+    .eq("organization_id", found.orgId)
+    .eq("id", found.post.id);
+  await found.admin
+    .from("posts")
+    .update({ archived_at: null })
+    .eq("organization_id", found.orgId)
+    .eq("parent_post_id", found.post.id);
   refresh();
 }
 
@@ -58,9 +75,10 @@ export async function unarchivePost(formData: FormData) {
 export async function deletePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
-  await found.supabase
+  await found.admin
     .from("posts")
     .update({ deleted_at: new Date().toISOString(), deleted_reason: "user" })
+    .eq("organization_id", found.orgId)
     .or(`id.eq.${found.post.id},parent_post_id.eq.${found.post.id}`);
   refresh();
 }
@@ -69,9 +87,10 @@ export async function deletePost(formData: FormData) {
 export async function restorePost(formData: FormData) {
   const found = await ownPost(String(formData.get("post_id") || ""));
   if (!found) return;
-  await found.supabase
+  await found.admin
     .from("posts")
     .update({ deleted_at: null, deleted_reason: null })
+    .eq("organization_id", found.orgId)
     .or(`id.eq.${found.post.id},parent_post_id.eq.${found.post.id}`);
   refresh();
 }
@@ -116,12 +135,15 @@ export async function postAgain(formData: FormData) {
   const accounts = (variants ?? [])
     .filter((v) => {
       const a = Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts;
-      return (a as { status?: string } | null)?.status !== "disconnected";
+      return (
+        (a as { status?: string } | null)?.status === "connected" ||
+        (a as { status?: string } | null)?.status === "expiring"
+      );
     })
     .map((v) => v.social_account_id as string);
   if (accounts.length === 0) return;
 
-  const { data: copy } = await found.supabase
+  const { data: copy } = await admin
     .from("posts")
     .insert({
       organization_id: org.id,
@@ -155,9 +177,10 @@ export async function postAgain(formData: FormData) {
     .insert(accounts.map((id) => ({ post_id: copy.id, social_account_id: id, status: "pending" })));
   await publishPost(copy.id, { actorId: user.id });
   // The old copy has served its purpose.
-  await found.supabase
+  await found.admin
     .from("posts")
     .update({ deleted_at: new Date().toISOString(), deleted_reason: "user" })
+    .eq("organization_id", found.orgId)
     .or(`id.eq.${found.post.id},parent_post_id.eq.${found.post.id}`);
   refresh();
 }

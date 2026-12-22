@@ -3,7 +3,7 @@ type MaybeUser = { email?: string | null; user_metadata?: Record<string, unknown
 
 export function chosenName(user: MaybeUser): string | null {
   const m = (user?.user_metadata ?? {}) as { display_name?: string; full_name?: string; name?: string };
-  const n = (m.display_name || m.full_name || m.name || "").trim();
+  const n = (m.display_name || m.full_name || m.name || "").trim().slice(0, 80);
   return n || null;
 }
 
@@ -36,7 +36,19 @@ export function userPhoto(user: MaybeUser): string | null {
     avatar_url?: string;
     picture?: string;
   };
-  if (m.photo_url) return m.photo_url;
+  if (m.photo_url && trustedPhoto(m.photo_url)) return m.photo_url;
   if (m.photo_removed) return null;
-  return m.avatar_url || m.picture || null;
+  return [m.avatar_url, m.picture].find((u): u is string => !!u && trustedPhoto(u)) ?? null;
+}
+
+/** People can edit their own profile data directly, so only show photos from our storage or Google. */
+function trustedPhoto(url: string) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "https:" && u.hostname.endsWith(".googleusercontent.com")) return true;
+    const ours = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "https://invalid.invalid");
+    return u.origin === ours.origin && u.pathname.startsWith("/storage/v1/object/public/media/avatars/users/");
+  } catch {
+    return false;
+  }
 }

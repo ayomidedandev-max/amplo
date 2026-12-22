@@ -2,13 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { requireUser, requireWorkspace } from "@/lib/workspace";
 
 export async function markAllRead() {
   const { user, org } = await requireWorkspace();
-  const supabase = await createClient();
-  await supabase
+  await createAdminClient()
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("user_id", user.id)

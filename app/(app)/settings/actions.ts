@@ -45,9 +45,7 @@ export async function removeAccount(formData: FormData) {
 /** Deletes a saved hashtag set. */
 export async function deleteHashtagSet(formData: FormData) {
   const { org } = await requireWorkspace();
-  const { createClient } = await import("@/lib/supabase/server");
-  const supabase = await createClient();
-  await supabase
+  await createAdminClient()
     .from("hashtag_sets")
     .delete()
     .eq("id", String(formData.get("set_id") || ""))

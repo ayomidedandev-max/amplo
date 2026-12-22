@@ -54,7 +54,7 @@ export async function saveToLibrary(
           post_id: null,
           storage_path: it.path,
           public_url: v.publicUrl,
-          mime_type: it.mime || (it.path.endsWith(".mov") ? "video/quicktime" : "video/mp4"),
+          mime_type: it.path.endsWith(".mov") ? "video/quicktime" : "video/mp4",
           kind: "video",
           width: Math.round(it.width ?? 0) || null,
           height: Math.round(it.height ?? 0) || null,
