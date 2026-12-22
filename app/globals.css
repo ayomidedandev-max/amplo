@@ -6757,17 +6757,6 @@ input[type="time"]::-webkit-date-and-time-value {
   display: block;
   object-fit: cover;
 }
-.pv-count {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(20, 18, 31, 0.6);
-  color: #fff;
-}
 .pv-empty {
   display: grid;
   place-items: center;
@@ -7414,4 +7403,15 @@ input[type="time"]::-webkit-date-and-time-value {
 .checklist .switch-guide ol > li {
   display: list-item;
   list-style: decimal;
+}
+.pv-note {
+  margin: 0;
+  padding: 8px 14px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The caption sits over a TikTok: let swipes and taps through to the photo */
+.pv-tt-side,
+.pv-tt-text {
+  pointer-events: none;
 }

@@ -2,10 +2,25 @@
 
 import { Globe, Heart, MessageCircle, Music2, Repeat2, Send, Share2, ThumbsUp } from "lucide-react";
 import { useState } from "react";
+import { CarouselPreview, type PreviewPhoto } from "./carousel-preview";
 
-type Media = { kind: "video"; url: string } | { kind: "photos"; urls: string[] } | null;
+type Media = { kind: "video"; url: string } | { kind: "photos"; photos: PreviewPhoto[] } | null;
+/** Which photo is showing. Shared with the thumbnails, so tapping one slides every preview to it. */
+type Slide = { index: number; onIndexChange: (i: number) => void };
 
-function MediaBox({ media, ratio, fit, tall }: { media: Media; ratio: string; fit: "fit" | "crop"; tall?: boolean }) {
+function MediaBox({
+  media,
+  ratio,
+  fit,
+  tall,
+  slide,
+}: {
+  media: Media;
+  ratio: number;
+  fit: "fit" | "crop";
+  tall?: boolean;
+  slide: Slide;
+}) {
   if (!media) return <div className="pv-empty">Your photos or video appear here</div>;
   if (media.kind === "video")
     return (
@@ -13,13 +28,13 @@ function MediaBox({ media, ratio, fit, tall }: { media: Media; ratio: string; fi
         <video src={media.url} muted playsInline loop autoPlay />
       </div>
     );
-  return (
-    <div className="pv-media" style={{ aspectRatio: tall ? "9 / 16" : ratio }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={media.urls[0]} alt="" style={{ objectFit: fit === "fit" && !tall ? "contain" : "cover" }} />
-      {media.urls.length > 1 && <span className="pv-count">1 / {media.urls.length}</span>}
-    </div>
-  );
+  return <CarouselPreview photos={media.photos} ratio={tall ? 9 / 16 : ratio} fit={tall ? "crop" : fit} {...slide} />;
+}
+
+/** These two show several photos side by side as a grid, so say so: swiping is only for checking them here. */
+function GridNote({ media, platform }: { media: Media; platform: string }) {
+  if (media?.kind !== "photos" || media.photos.length < 2) return null;
+  return <p className="pv-note">Swipe to check each photo. {platform} shows them together as a grid.</p>;
 }
 
 function Avatar({ name, url }: { name: string; url?: string | null }) {
@@ -36,8 +51,9 @@ export function LinkedInPreview(p: {
   avatar?: string | null;
   caption: string;
   media: Media;
-  ratio: string;
+  ratio: number;
   fit: "fit" | "crop";
+  slide: Slide;
 }) {
   const [more, setMore] = useState(false);
   return (
@@ -63,7 +79,8 @@ export function LinkedInPreview(p: {
       ) : (
         <p className="pv-text muted">Your caption appears here.</p>
       )}
-      <MediaBox media={p.media} ratio={p.ratio} fit={p.fit} />
+      <MediaBox media={p.media} ratio={p.ratio} fit={p.fit} slide={p.slide} />
+      <GridNote media={p.media} platform="LinkedIn" />
       <div className="pv-actions">
         <span>
           <ThumbsUp aria-hidden="true" /> Like
@@ -87,8 +104,9 @@ export function FacebookPreview(p: {
   avatar?: string | null;
   caption: string;
   media: Media;
-  ratio: string;
+  ratio: number;
   fit: "fit" | "crop";
+  slide: Slide;
 }) {
   return (
     <div className="pv pv-fb">
@@ -102,7 +120,8 @@ export function FacebookPreview(p: {
         </span>
       </div>
       {p.caption ? <p className="pv-text">{p.caption}</p> : <p className="pv-text muted">Your caption appears here.</p>}
-      <MediaBox media={p.media} ratio={p.ratio} fit={p.fit} />
+      <MediaBox media={p.media} ratio={p.ratio} fit={p.fit} slide={p.slide} />
+      <GridNote media={p.media} platform="Facebook" />
       <div className="pv-actions">
         <span>
           <ThumbsUp aria-hidden="true" /> Like
@@ -118,10 +137,10 @@ export function FacebookPreview(p: {
   );
 }
 
-export function TikTokPreview(p: { name: string; caption: string; media: Media; fit: "fit" | "crop" }) {
+export function TikTokPreview(p: { name: string; caption: string; media: Media; fit: "fit" | "crop"; slide: Slide }) {
   return (
     <div className="pv pv-tt">
-      <MediaBox media={p.media} ratio="9 / 16" fit={p.fit} tall />
+      <MediaBox media={p.media} ratio={9 / 16} fit={p.fit} tall slide={p.slide} />
       <div className="pv-tt-side" aria-hidden="true">
         <Heart />
         <MessageCircle />

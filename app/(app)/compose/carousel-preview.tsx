@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-type PreviewPhoto = { id: string; url: string; ratio: number | null };
+export type PreviewPhoto = { id: string; url: string; ratio: number | null };
 
 /**
  * Instagram-style preview: swipe on phones, arrows slide smoothly on desktop.

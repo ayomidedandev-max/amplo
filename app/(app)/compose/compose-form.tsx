@@ -363,8 +363,9 @@ export function ComposeForm({
   const previewMedia = video
     ? ({ kind: "video", url: video.url } as const)
     : photos.length
-      ? ({ kind: "photos", urls: photos.map((p) => p.url) } as const)
+      ? ({ kind: "photos", photos } as const)
       : null;
+  const slideState = { index: slide, onIndexChange: setSlide };
   /** What each platform will actually get. */
   const textFor = (p: string) =>
     perOn
@@ -630,7 +631,8 @@ export function ComposeForm({
               {pickError && <p className="notice error">{pickError}</p>}
               {photos.length > 1 && (
                 <p className="hint">
-                  The first photo is the cover, and the others take its shape (Instagram&apos;s rule).
+                  <b>Hold a photo and drag it to change the order.</b> The first one is the cover, and the others take
+                  its shape (Instagram&apos;s rule).
                 </p>
               )}
               {outOfRange && (
@@ -926,8 +928,9 @@ export function ComposeForm({
               avatar={previewAcc?.avatar_url}
               caption={textFor("linkedin")}
               media={previewMedia}
-              ratio={video?.width && video?.height ? `${video.width} / ${video.height}` : String(previewRatio)}
+              ratio={video?.width && video?.height ? video.width / video.height : previewRatio}
               fit={fit}
+              slide={slideState}
             />
           ) : previewPlatform === "facebook" ? (
             <FacebookPreview
@@ -935,8 +938,9 @@ export function ComposeForm({
               avatar={previewAcc?.avatar_url}
               caption={textFor("facebook")}
               media={previewMedia}
-              ratio={video?.width && video?.height ? `${video.width} / ${video.height}` : String(previewRatio)}
+              ratio={video?.width && video?.height ? video.width / video.height : previewRatio}
               fit={fit}
+              slide={slideState}
             />
           ) : previewPlatform === "tiktok" ? (
             <TikTokPreview
@@ -944,6 +948,7 @@ export function ComposeForm({
               caption={textFor("tiktok")}
               media={previewMedia}
               fit={fit}
+              slide={slideState}
             />
           ) : (
             <div className="ig">
