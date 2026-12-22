@@ -26,7 +26,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
     .from("social_account_summaries")
     .select("id, username, platform, avatar_url")
     .eq("organization_id", org.id)
-    .in("platform", ["instagram", "linkedin", "tiktok"])
+    .in("platform", ["instagram", "facebook", "linkedin", "tiktok"])
     .in("status", ["connected", "expiring"])
     .order("created_at");
 
@@ -35,7 +35,7 @@ export default async function Compose({ searchParams }: PageProps<"/compose">) {
       <div className="page">
         <h1>New post</h1>
         <section className="card stack" style={{ maxWidth: 520 }}>
-          <p>Connect an Instagram or LinkedIn account before you post.</p>
+          <p>Connect an account before you post.</p>
           <Link className="button" href="/onboarding/connect" style={{ justifySelf: "start" }}>
             Connect an account
           </Link>

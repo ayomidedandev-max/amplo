@@ -18,11 +18,17 @@ export const accountLabel = (platform: string, username: string | null) =>
 
 /** Second line under an account name. */
 export const accountKind = (platform: string) =>
-  platform === "linkedin" ? "LinkedIn profile" : (PLATFORM_NAME[platform] ?? platform);
+  platform === "linkedin"
+    ? "LinkedIn profile"
+    : platform === "facebook"
+      ? "Facebook Page"
+      : (PLATFORM_NAME[platform] ?? platform);
 
 export const connectHref = (platform: string) =>
   platform === "linkedin"
     ? "/api/auth/linkedin/login"
     : platform === "tiktok"
       ? "/api/auth/tiktok/login"
-      : "/api/auth/meta/login";
+      : platform === "facebook"
+        ? "/api/auth/meta/login?for=facebook"
+        : "/api/auth/meta/login";

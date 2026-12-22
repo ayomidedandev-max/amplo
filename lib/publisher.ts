@@ -5,6 +5,7 @@
 import { PLATFORM_NAME, accountHandle, accountLabel } from "@/lib/platforms";
 import "server-only";
 import { decrypt } from "@/lib/crypto";
+import { getPageVideo, publishToPage, startPageVideo } from "@/lib/facebook";
 import { LinkedInError, publishLinkedIn } from "@/lib/linkedin";
 import {
   MetaError,
@@ -123,12 +124,14 @@ export async function publishVariant(variantId: string, ctxIn?: PostContext): Pr
   try {
     if (!account) throw new Error("This account is no longer connected.");
     const isLinkedIn = account.platform === "linkedin";
+    const isFacebook = account.platform === "facebook";
     const platform = PLATFORM_NAME[account.platform] ?? "The account";
     if (account.status === "disconnected" || account.status === "removed")
       throw new Error(`${platform} is disconnected. Reconnect it, then retry.`);
     if (account.platform !== "tiktok" && account.token_expires_at && new Date(account.token_expires_at) < new Date())
       throw new Error(`The ${platform} login expired. Reconnect it in Settings, then retry.`);
-    if (!isLinkedIn && !video && imageUrls.length === 0) throw new Error(`${platform} posts need a photo or video.`);
+    if (!isLinkedIn && !isFacebook && !video && imageUrls.length === 0)
+      throw new Error(`${platform} posts need a photo or video.`);
     const caption = v.caption ?? post.caption;
 
     const processing = async (containerId: string) => {
@@ -160,6 +163,14 @@ export async function publishVariant(variantId: string, ctxIn?: PostContext): Pr
     }
 
     const accessToken = decrypt(account.access_token_encrypted);
+    if (isFacebook) {
+      const page = { accessToken, pageId: account.external_id, caption };
+      // Facebook fetches and processes a video by itself; the timer (or the Post now screen) checks back.
+      if (video) return await processing(await startPageVideo({ ...page, videoUrl: video }));
+      const fb = await publishToPage({ ...page, imageUrls });
+      await markPublished(v.id, fb);
+      return { username: name, ok: true, permalink: fb.permalink, variantId: v.id };
+    }
     // A mistyped or private username makes Instagram refuse the post. Say so plainly, so it can be fixed and retried.
     const hasTags = tagging.tags.length > 0 || tagging.collaborators.length > 0;
     const withTagFallback = async <T>(run: (t: typeof tagging) => Promise<T>): Promise<T> => {
@@ -382,6 +393,18 @@ async function checkOne(v: Waiting): Promise<boolean> {
           st,
         );
       if (tooLong) throw new TikTokError("TikTok took more than 30 minutes. Check the TikTok app, then try again.");
+    } else if (account.platform === "facebook") {
+      const video = await getPageVideo(v.external_container_id, decrypt(account.access_token_encrypted));
+      if (video.state === "ready") {
+        await markPublished(v.id, { mediaId: v.external_container_id, permalink: video.permalink });
+        return true;
+      }
+      if (video.state === "error")
+        throw new MetaError("Facebook couldn't process the video. Check it's an MP4 or MOV, then try again.", video);
+      if (tooLong)
+        throw new MetaError(
+          "Facebook took more than 30 minutes. Check your Page before trying again, in case it's there.",
+        );
     } else {
       const token = decrypt(account.access_token_encrypted);
       const status = await getContainerStatus(v.external_container_id, token);

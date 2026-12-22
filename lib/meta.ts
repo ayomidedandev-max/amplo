@@ -18,14 +18,14 @@ function graphUrl(path: string): string {
   return `https://graph.facebook.com/${config.graphVersion}/${path.replace(/^\//, "")}`;
 }
 
-async function graphGet<T>(path: string, params: Record<string, string>): Promise<T> {
+export async function graphGet<T>(path: string, params: Record<string, string>): Promise<T> {
   const url = new URL(graphUrl(path));
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetch(url, { cache: "no-store" });
   return handle<T>(res);
 }
 
-async function graphPost<T>(path: string, params: Record<string, string>): Promise<T> {
+export async function graphPost<T>(path: string, params: Record<string, string>): Promise<T> {
   const res = await fetch(graphUrl(path), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },

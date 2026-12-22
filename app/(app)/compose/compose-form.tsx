@@ -790,6 +790,7 @@ export function ComposeForm({
                 {isStory && (
                   <p className="hint" style={{ marginTop: -8 }}>
                     No caption, stickers or music on Stories posted from other apps.
+                    {selectedPlatforms.length > 1 && " Your other accounts get a normal post."}
                   </p>
                 )}
                 {video && !isStory && (

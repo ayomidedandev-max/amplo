@@ -2,6 +2,7 @@
 import "server-only";
 import sharp from "sharp";
 import { decrypt } from "@/lib/crypto";
+import { getPageProfile } from "@/lib/facebook";
 import { getLinkedInProfile } from "@/lib/linkedin";
 import { getInstagramProfile } from "@/lib/meta";
 import { getTikTokProfile } from "@/lib/tiktok";
@@ -62,6 +63,10 @@ export async function refreshProfiles(limit = 10) {
           }),
         );
         await admin.from("social_accounts").update({ username: p.name }).eq("id", a.id);
+        await saveAvatar(a.id, p.picture);
+      } else if (a.platform === "facebook") {
+        const p = await getPageProfile(a.external_id, token);
+        if (p.name) await admin.from("social_accounts").update({ username: p.name }).eq("id", a.id);
         await saveAvatar(a.id, p.picture);
       } else if (a.platform === "linkedin") {
         const p = await getLinkedInProfile(token);

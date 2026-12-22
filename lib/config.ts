@@ -24,6 +24,10 @@ export const config = {
   get metaConfigId() {
     return required("META_CONFIG_ID");
   },
+  /** Second login configuration, for Facebook Pages. */
+  get metaPagesConfigId() {
+    return required("META_PAGES_CONFIG_ID");
+  },
   get webhookVerifyToken() {
     return required("META_WEBHOOK_VERIFY_TOKEN");
   },
@@ -101,6 +105,9 @@ export function missingEnv(): string[] {
  * (custom SMTP on amplo.ng). Until PASSWORD_LOGIN=on is set in Vercel, the old login page stays.
  */
 export const passwordLoginOn = () => process.env.PASSWORD_LOGIN === "on";
+
+/** Facebook Pages can be connected once META_PAGES_CONFIG_ID is added in Vercel. Until then it shows as "Soon". */
+export const facebookOn = () => !!process.env.META_PAGES_CONFIG_ID;
 
 /**
  * AI captions work once ANTHROPIC_API_KEY is added in Vercel. Until then the AI button still shows,

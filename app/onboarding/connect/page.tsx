@@ -1,3 +1,4 @@
+import { facebookOn } from "@/lib/config";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -64,6 +65,15 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
             Connect Instagram
           </a>
         </div>
+        {facebookOn() && (
+          <div className="connect-option">
+            <a className="button secondary block" href="/api/auth/meta/login?for=facebook">
+              <PlatformBadge platform="facebook" size={22} />
+              Connect Facebook Page
+            </a>
+            <span className="hint">Sign in with a Facebook account that can post on the Page.</span>
+          </div>
+        )}
         <div className="connect-option">
           <a className="button secondary block" href="/api/auth/linkedin/login">
             <PlatformBadge platform="linkedin" size={22} />
@@ -85,7 +95,7 @@ export default async function Connect({ searchParams }: PageProps<"/onboarding/c
         <span className="small muted">Coming soon</span>
         <ul className="soon-list">
           {[
-            { platform: "facebook", name: "Facebook Page" },
+            ...(facebookOn() ? [] : [{ platform: "facebook", name: "Facebook Page" }]),
             { platform: "linkedin", name: "LinkedIn company Page" },
             { platform: "x", name: "X (Twitter)" },
             { platform: "youtube", name: "YouTube Shorts" },

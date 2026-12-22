@@ -201,7 +201,7 @@ export async function savePost(_prev: ComposeState, formData: FormData): Promise
       return { status: "error", message: "Tick the box agreeing to TikTok's Music Usage Confirmation." };
   }
   if (!asDraft && uploadPaths.length === 0 && !videoRef && accounts.some((a) => a.platform === "instagram"))
-    return { status: "error", message: "Add a photo or video. Instagram posts need one (LinkedIn can be text only)." };
+    return { status: "error", message: "Add a photo or video. Instagram posts need one." };
 
   // A post added from an event's page stays linked to that event.
   let eventId: string | null = null;

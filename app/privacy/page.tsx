@@ -9,13 +9,14 @@ export default function Privacy() {
       <div className="card stack">
         <p>
           {APP_NAME} lets organizations publish content to their own social media accounts. When you connect an
-          Instagram account, {APP_NAME} receives an access token from Meta and the account&apos;s ID and username.{" "}
-          {APP_NAME}
-          uses these only to publish the posts you ask it to publish.
+          Instagram account or Facebook Page, {APP_NAME} receives an access token from Meta and the account&apos;s ID,
+          name and profile picture. {APP_NAME} uses these to show the account, publish the posts you ask it to publish,
+          and check whether those posts are still up.
         </p>
         <p>
           {APP_NAME} does not sell your data or share it with third parties. You can disconnect at any time, which
-          deletes the stored token, and you can remove {APP_NAME}&apos;s access from your Instagram settings.
+          deletes the stored token, and you can remove {APP_NAME}&apos;s access from your Instagram or Facebook
+          settings.
         </p>
         <p>Questions: contact the {APP_NAME} team.</p>
       </div>

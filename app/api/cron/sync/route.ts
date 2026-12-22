@@ -1,11 +1,12 @@
 // Runs every 15 minutes (database timer):
-// 1. checks recently published posts still exist on Instagram,
+// 1. checks recently published posts still exist on Instagram and Facebook,
 // 2. moves posts deleted there into "Recently deleted",
 // 3. permanently removes posts that have been in "Recently deleted" for over 7 days.
 import { PLATFORM_NAME, accountHandle } from "@/lib/platforms";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidCronRequest } from "@/lib/cron-secret";
 import { decrypt } from "@/lib/crypto";
+import { pagePostExists } from "@/lib/facebook";
 import { instagramMediaExists } from "@/lib/meta";
 import { refreshProfiles } from "@/lib/avatars";
 import { notify, snippet } from "@/lib/notify";
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
   // 1–2. Check up to 50 published posts from the last 90 days, least recently checked first.
   const { data: variants } = await admin
     .from("post_variants")
-    .select("id, post_id, external_media_id, social_accounts(access_token_encrypted, status, platform)")
+    .select("id, post_id, external_media_id, social_accounts(external_id, access_token_encrypted, status, platform)")
     .eq("status", "published")
     .is("removed_on_platform_at", null)
     .not("external_media_id", "is", null)
@@ -34,28 +35,35 @@ export async function POST(request: NextRequest) {
     .limit(50);
 
   let removed = 0;
-  const touchedPosts = new Set<string>();
+  const touchedPosts = new Map<string, Set<string>>(); // post → platforms it was deleted on
   for (const v of variants ?? []) {
     const account = (Array.isArray(v.social_accounts) ? v.social_accounts[0] : v.social_accounts) as {
+      external_id: string;
       access_token_encrypted: string;
       status: string;
       platform: string;
     } | null;
     if (!account || account.status === "disconnected") continue;
-    if (account.platform !== "instagram") {
-      // Only Instagram can be checked for now.
+    if (account.platform !== "instagram" && account.platform !== "facebook") {
+      // LinkedIn and TikTok can't be checked for now.
       await admin.from("post_variants").update({ checked_at: now.toISOString() }).eq("id", v.id);
       continue;
     }
     let exists: boolean | null = null;
     try {
-      exists = await instagramMediaExists(v.external_media_id as string, decrypt(account.access_token_encrypted));
+      const token = decrypt(account.access_token_encrypted);
+      const id = v.external_media_id as string;
+      exists =
+        account.platform === "facebook"
+          ? await pagePostExists(id, account.external_id, token)
+          : await instagramMediaExists(id, token);
     } catch {
       exists = null;
     }
     if (exists === false) {
       removed++;
-      touchedPosts.add(v.post_id as string);
+      const where = touchedPosts.get(v.post_id as string) ?? new Set<string>();
+      touchedPosts.set(v.post_id as string, where.add(PLATFORM_NAME[account.platform]));
       await admin
         .from("post_variants")
         .update({ removed_on_platform_at: now.toISOString(), checked_at: now.toISOString() })
@@ -66,7 +74,7 @@ export async function POST(request: NextRequest) {
   }
 
   // A post whose every published copy is gone moves to "Recently deleted".
-  for (const postId of touchedPosts) {
+  for (const [postId, platforms] of touchedPosts) {
     const { data: all } = await admin
       .from("post_variants")
       .select("status, removed_on_platform_at")
@@ -79,11 +87,12 @@ export async function POST(request: NextRequest) {
         .eq("id", postId)
         .is("deleted_at", null)
         .select("organization_id, caption");
+      const where = [...platforms].join(" and ");
       if (moved?.[0])
         await notify(moved[0].organization_id, {
           type: "removed_on_platform",
-          title: "A post was deleted on Instagram",
-          body: `“${snippet(moved[0].caption, 60)}” is gone from Instagram. It's in Recently deleted for 7 days if you want to post it again.`,
+          title: `A post was deleted on ${where}`,
+          body: `“${snippet(moved[0].caption, 60)}” is gone from ${where}. It's in Recently deleted for 7 days if you want to post it again.`,
           link: "/home",
         });
     }
