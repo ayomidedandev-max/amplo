@@ -6,6 +6,8 @@ import { accountLabel, PLATFORM_NAME } from "@/lib/platforms";
 import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { SetupCard, type SetupStep } from "./setup-card";
+import { occasionFor } from "@/lib/occasion-prompt";
+import { OccasionPopup } from "./occasion-popup";
 import { InstallBar } from "@/components/install-prompt";
 import {
   Archive,
@@ -312,9 +314,13 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       : []),
   ];
   const showSetup = setupSteps.some((s) => !s.done);
+  // A holiday coming up? Not while Home is already telling them something else.
+  const quiet = !!(connected || params.password || params.msg || params.deleted || params.welcome);
+  const occasion = hasAccounts && !quiet ? await occasionFor(user.id, org) : null;
 
   return (
     <div className="page">
+      {occasion && <OccasionPopup key={`${org.id}-${occasion.key}`} occasion={occasion} />}
       {connected && <p className="notice success">{connected} is connected. Time to post something great!</p>}
       {params.password && (
         <p className="notice success" role="status">
