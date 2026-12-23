@@ -29,18 +29,17 @@ export function OccasionPopup({ occasion: o }: { occasion: OccasionPrompt }) {
     let stop = false;
     let t = 0;
     (async () => {
-      // Wait for the opening animation itself to end (it starts later on a slow connection), then for the page.
+      // Wait for the opening animation itself to end (it starts later on a slow connection). Home's content is
+      // already here by now, so don't wait for its pictures.
       const splash = document.querySelector(".splash");
       await Promise.allSettled(splash?.getAnimations().map((a) => a.finished) ?? []);
-      if (document.readyState !== "complete")
-        await new Promise((done) => window.addEventListener("load", done, { once: true }));
       if (stop) return;
       t = window.setTimeout(() => {
         const d = dialog.current;
         if (!d || d.open || document.querySelector("dialog[open]")) return;
         d.showModal();
         title.current?.focus({ preventScroll: true });
-      }, 900);
+      }, 250);
     })();
     return () => {
       stop = true;

@@ -90,6 +90,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
   const params = await searchParams;
   const connected = typeof params.connected === "string" ? params.connected : null;
   const { user, org } = await requireWorkspace();
+  // A holiday coming up? Not while Home is already telling them something else. Looked up alongside the rest.
+  const quiet = !!(connected || params.password || params.msg || params.deleted || params.welcome);
+  const holiday = quiet ? null : occasionFor(user.id, org).catch(() => null);
   const supabase = await createClient();
   const select =
     "id, caption, status, format, parent_post_id, created_at, published_at, scheduled_at, archived_at, deleted_at, deleted_reason, post_variants(social_account_id, status, permalink, error, removed_on_platform_at), media(public_url, position, kind)";
@@ -314,9 +317,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
       : []),
   ];
   const showSetup = setupSteps.some((s) => !s.done);
-  // A holiday coming up? Not while Home is already telling them something else.
-  const quiet = !!(connected || params.password || params.msg || params.deleted || params.welcome);
-  const occasion = hasAccounts && !quiet ? await occasionFor(user.id, org) : null;
+  const occasion = hasAccounts ? await holiday : null;
 
   return (
     <div className="page">
