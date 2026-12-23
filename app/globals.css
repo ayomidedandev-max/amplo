@@ -7450,15 +7450,30 @@ dialog.occasion::backdrop {
   background: rgb(20 18 31 / 0.5);
 }
 dialog.occasion[open] {
-  animation: occasion-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation: occasion-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 dialog.occasion[open]::backdrop {
   animation: occasion-fade 0.3s ease both;
 }
+dialog.occasion.leaving[open] {
+  animation: occasion-out 0.38s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+dialog.occasion.leaving[open]::backdrop {
+  animation: occasion-fade-out 0.38s ease both;
+}
 @keyframes occasion-in {
   from {
+    transform: translateY(100vh);
+  }
+}
+@keyframes occasion-out {
+  to {
+    transform: translateY(100vh);
+  }
+}
+@keyframes occasion-fade-out {
+  to {
     opacity: 0;
-    transform: translateY(60px);
   }
 }
 @keyframes occasion-fade {
@@ -7598,7 +7613,9 @@ dialog.occasion[open]::backdrop {
 }
 @media (prefers-reduced-motion: reduce) {
   dialog.occasion[open],
+  dialog.occasion.leaving[open],
   dialog.occasion[open]::backdrop,
+  dialog.occasion.leaving[open]::backdrop,
   .occasion[open] .occasion-art .deco {
     animation: none;
   }

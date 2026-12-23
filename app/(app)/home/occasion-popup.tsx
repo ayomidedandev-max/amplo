@@ -26,16 +26,26 @@ export function OccasionPopup({ occasion: o }: { occasion: OccasionPrompt }) {
     try {
       if (sessionStorage.getItem(hideKey)) return;
     } catch {}
-    // Let the opening animation finish first.
-    const splash = !document.documentElement.classList.contains("no-splash");
-    const wait = splash ? Math.max(700, 3000 - performance.now()) : 700;
-    const t = window.setTimeout(() => {
-      const d = dialog.current;
-      if (!d || d.open || document.querySelector("dialog[open]")) return;
-      d.showModal();
-      title.current?.focus({ preventScroll: true });
-    }, wait);
-    return () => window.clearTimeout(t);
+    let stop = false;
+    let t = 0;
+    (async () => {
+      // Wait for the opening animation itself to end (it starts later on a slow connection), then for the page.
+      const splash = document.querySelector(".splash");
+      await Promise.allSettled(splash?.getAnimations().map((a) => a.finished) ?? []);
+      if (document.readyState !== "complete")
+        await new Promise((done) => window.addEventListener("load", done, { once: true }));
+      if (stop) return;
+      t = window.setTimeout(() => {
+        const d = dialog.current;
+        if (!d || d.open || document.querySelector("dialog[open]")) return;
+        d.showModal();
+        title.current?.focus({ preventScroll: true });
+      }, 900);
+    })();
+    return () => {
+      stop = true;
+      window.clearTimeout(t);
+    };
   }, [hideKey]);
 
   if (gone) return null;
@@ -46,6 +56,15 @@ export function OccasionPopup({ occasion: o }: { occasion: OccasionPrompt }) {
       sessionStorage.setItem(hideKey, "1");
     } catch {}
   };
+  // Slides back down off the screen, then closes.
+  const leave = async () => {
+    const d = dialog.current;
+    if (!d?.open || d.classList.contains("leaving")) return;
+    d.classList.add("leaving");
+    await Promise.allSettled(d.getAnimations().map((a) => a.finished));
+    d.close();
+    d.classList.remove("leaving");
+  };
   const [big, small] = ART[o.tone];
 
   return (
@@ -54,8 +73,12 @@ export function OccasionPopup({ occasion: o }: { occasion: OccasionPrompt }) {
       className={`occasion occasion-${o.tone}`}
       aria-labelledby="occasion-title"
       onClose={later}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!scheduling) leave();
+      }}
       onClick={(e) => {
-        if (e.target === dialog.current && !scheduling) dialog.current.close();
+        if (e.target === dialog.current && !scheduling) leave();
       }}
     >
       <div className="occasion-art" aria-hidden="true">
@@ -63,7 +86,7 @@ export function OccasionPopup({ occasion: o }: { occasion: OccasionPrompt }) {
         <Shape name={small} className="occasion-small" />
         <span className="occasion-count">{o.countdown}</span>
       </div>
-      <button type="button" className="occasion-close" aria-label="Close" onClick={() => dialog.current?.close()}>
+      <button type="button" className="occasion-close" aria-label="Close" onClick={leave}>
         <X aria-hidden="true" />
       </button>
       <div className="occasion-body">
@@ -92,8 +115,7 @@ export function OccasionPopup({ occasion: o }: { occasion: OccasionPrompt }) {
             className="ghost"
             disabled={scheduling}
             onClick={() => {
-              dialog.current?.close();
-              setGone(true);
+              leave().then(() => setGone(true));
               startSkip(() => answerOccasion(o.key, o.date, false));
             }}
           >
