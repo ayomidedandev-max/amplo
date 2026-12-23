@@ -116,6 +116,7 @@ const PLANS = [
       "Unlimited scheduling and event campaigns",
       "100 AI captions a month (coming soon)",
       "5 Campaign Studio+ plans a month (coming soon)",
+      "Posting to X, up to a monthly limit (coming soon)",
       "10 GB media library",
       "Priority support",
     ],
@@ -131,7 +132,7 @@ const PLANS = [
       "Unlimited teammates",
       "500 AI captions a month (coming soon)",
       "20 Campaign Studio+ plans a month (coming soon)",
-      "Posting to X (coming soon)",
+      "A higher monthly limit for X (coming soon)",
       "50 GB media library",
     ],
   },
@@ -144,7 +145,7 @@ const FAQS = [
   },
   {
     q: "Which platforms can I post to?",
-    a: "LinkedIn profiles are open to everyone. Instagram and TikTok are in early access while those platforms review Amplo, so ask for a spot and we'll let you know when yours opens. Facebook Pages, Threads and YouTube Shorts are planned next, and X is planned for the Team plan.",
+    a: "LinkedIn profiles are open to everyone. Instagram and TikTok are in early access while those platforms review Amplo, so ask for a spot and we'll let you know when yours opens. Facebook Pages, Threads and YouTube Shorts are planned next, and X is planned for the Pro and Team plans.",
   },
   {
     q: "Does it work on my phone?",
