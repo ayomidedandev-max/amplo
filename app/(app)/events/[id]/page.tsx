@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Clock, ExternalLink, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, Clock, ExternalLink, MessageCircle, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { STEP_LABEL, type CampaignStep } from "@/lib/campaign";
@@ -209,6 +209,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
                             <span className="btn-label">Remove</span> <Trash2 aria-hidden="true" />
                           </button>
                         </form>
+                      )}
+                      {done && (
+                        <Link href={`/share/${p.id}`} className="button secondary small">
+                          WhatsApp <MessageCircle aria-hidden="true" />
+                        </Link>
                       )}
                       {link && (
                         <a href={link} target="_blank" rel="noreferrer" className="button ghost small">

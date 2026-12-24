@@ -7620,3 +7620,97 @@ dialog.occasion.leaving[open]::backdrop {
     animation: none;
   }
 }
+
+/* Share to WhatsApp */
+.share-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .share-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
+.share-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.share-media {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.share-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+button.share-tile {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--field);
+}
+.share-tile img,
+.share-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+.share-tile.on img,
+.share-tile.on video {
+  opacity: 1;
+}
+.share-tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgb(20 18 31 / 0.45);
+  color: transparent;
+}
+.share-tile.on .share-tick {
+  background: #6c3bff;
+  color: #ffffff;
+}
+.share-tick svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.share-actions {
+  display: grid;
+  gap: 8px;
+}
+.share-actions > * {
+  width: 100%;
+  justify-content: center;
+}
+.share-links {
+  display: grid;
+  gap: 10px;
+}
+.share-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.share-links a > svg:last-child {
+  width: 13px;
+  height: 13px;
+}

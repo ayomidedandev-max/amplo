@@ -15,6 +15,7 @@ import {
   CalendarPlus,
   ExternalLink,
   Link2,
+  MessageCircle,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -549,6 +550,12 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                                 View post
                                 <ExternalLink aria-hidden="true" />
                               </a>
+                            )}
+                            {!removedOnPlatform(p) && p.post_variants.some((v) => v.status === "published") && (
+                              <Link href={`/share/${p.id}`} className="button secondary small">
+                                WhatsApp
+                                <MessageCircle aria-hidden="true" />
+                              </Link>
                             )}
                             {removedOnPlatform(p) && <PostAgainButton id={p.id} />}
                           </div>

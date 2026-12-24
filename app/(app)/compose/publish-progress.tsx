@@ -2,7 +2,7 @@
 
 import { Shape } from "@/components/shapes";
 import confetti from "canvas-confetti";
-import { Check, ExternalLink, Plus, X } from "lucide-react";
+import { Check, ExternalLink, MessageCircle, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AccountAvatar } from "@/components/account-avatar";
@@ -186,10 +186,15 @@ export function PublishProgress({
 
         {(finished || stillProcessing) && (
           <div className="row-start" style={{ justifyContent: "center" }}>
+            {finished && rows.some((r) => r.phase === "done") && (
+              <Link href={`/share/${postIds[0]}`} className="button">
+                Share to WhatsApp <MessageCircle aria-hidden="true" />
+              </Link>
+            )}
             <Link href="/home" className="button secondary">
               Back to Home
             </Link>
-            <a href="/compose" className="button">
+            <a href="/compose" className="button secondary">
               Write another post <Plus aria-hidden="true" />
             </a>
           </div>

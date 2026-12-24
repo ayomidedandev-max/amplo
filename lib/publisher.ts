@@ -347,7 +347,12 @@ async function settlePost(postId: string, actorId?: string, justNow: PublishResu
   await notify(
     post.organization_id,
     failed.length === 0
-      ? { type: "published", title: `It's live on ${done.join(", ")}`, body: snippet(post.caption), link: "/home" }
+      ? {
+          type: "published",
+          title: `It's live on ${done.join(", ")}`,
+          body: `${snippet(post.caption)} Tap to share it to WhatsApp.`,
+          link: `/share/${postId}`,
+        }
       : {
           type: "failed",
           title: done.length ? `Live on ${done.join(", ")}, but not everywhere` : "A post didn't make it out",
