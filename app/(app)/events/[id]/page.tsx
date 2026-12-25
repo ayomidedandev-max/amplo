@@ -1,3 +1,4 @@
+import { SwipeHint, SwipeRow } from "@/components/swipe-row";
 import { ArrowLeft, Check, Clock, ExternalLink, MessageCircle, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -135,8 +136,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
               const problem = note(p);
               const editable = p.status === "draft" || p.status === "scheduled";
               const when = done ? p.published_at : p.scheduled_at;
-              return (
-                <li key={p.id}>
+              const row = (
+                <>
                   <span className={`step-dot ${done ? "published" : p.status}`} aria-hidden="true">
                     {done ? <Check /> : i + 1}
                   </span>
@@ -201,15 +202,6 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
                           </button>
                         </form>
                       )}
-                      {editable && (
-                        <form action={removeStep}>
-                          <input type="hidden" name="event_id" value={event.id} />
-                          <input type="hidden" name="post_id" value={p.id} />
-                          <button type="submit" className="ghost small icon-on-phone" aria-label="Remove this post">
-                            <span className="btn-label">Remove</span> <Trash2 aria-hidden="true" />
-                          </button>
-                        </form>
-                      )}
                       {done && (
                         <Link href={`/share/${p.id}`} className="button secondary small">
                           WhatsApp <MessageCircle aria-hidden="true" />
@@ -222,10 +214,25 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
                       )}
                     </div>
                   </div>
-                </li>
+                </>
+              );
+              return editable ? (
+                <SwipeRow
+                  key={p.id}
+                  action={removeStep}
+                  fields={{ event_id: event.id, post_id: p.id }}
+                  label="Remove this post"
+                >
+                  {row}
+                </SwipeRow>
+              ) : (
+                <li key={p.id}>{row}</li>
               );
             })}
           </ol>
+        )}
+        {posts.some((p) => p.status === "draft" || p.status === "scheduled") && (
+          <SwipeHint>Swipe right on a post to remove it.</SwipeHint>
         )}
       </section>
 

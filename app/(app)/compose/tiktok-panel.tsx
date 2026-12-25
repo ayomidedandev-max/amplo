@@ -1,5 +1,6 @@
 "use client";
 
+import { MenuSelect } from "@/components/grow-menu";
 import { APP_NAME } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { tiktokCreatorInfo, type TikTokCreator } from "./actions";
@@ -93,25 +94,20 @@ export function TikTokPanel({
       </fieldset>
       {mode === "direct" && (
         <>
-          <label className="field">
-            Who can see this?
-            <select name="tt_privacy" required value={privacy} onChange={(e) => setPrivacy(e.target.value)}>
-              <option value="" disabled>
-                Choose…
-              </option>
-              {info.privacyOptions.map((o) => (
-                <option key={o} value={o}>
-                  {PRIVACY_LABEL[o] ?? o}
-                </option>
-              ))}
-            </select>
-            {info.privacyOptions.length === 1 && info.privacyOptions[0] === "SELF_ONLY" && (
-              <span className="hint">
-                Until TikTok approves {APP_NAME}, posts can only be private. Your TikTok account must also be set to
-                private.
-              </span>
-            )}
-          </label>
+          <MenuSelect
+            name="tt_privacy"
+            label="Who can see this?"
+            placeholder="Choose"
+            required
+            options={info.privacyOptions.map((o) => ({ value: o, label: PRIVACY_LABEL[o] ?? o }))}
+            value={privacy}
+            onChange={setPrivacy}
+            hint={
+              info.privacyOptions.length === 1 && info.privacyOptions[0] === "SELF_ONLY"
+                ? `Until TikTok approves ${APP_NAME}, posts can only be private. Your TikTok account must also be set to private.`
+                : undefined
+            }
+          />
           <div className="field">
             <span>Allow people to</span>
             <label className="check-row">

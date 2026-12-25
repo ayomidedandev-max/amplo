@@ -1,5 +1,6 @@
 "use client";
 
+import { MenuSelect } from "@/components/grow-menu";
 import { APP_NAME } from "@/lib/brand";
 import { Check, Copy, MessageCircle, Send } from "lucide-react";
 import { useActionState, useState } from "react";
@@ -48,12 +49,16 @@ export function InviteForm({ workspace }: { workspace: string }) {
           <input name="email" type="email" required placeholder="teammate@example.com" />
         </label>
         <div className="field">
-          <label htmlFor="invite-role">Role</label>
           <div className="input-row">
-            <select id="invite-role" name="role" defaultValue="editor">
-              <option value="editor">Editor</option>
-              <option value="admin">Admin</option>
-            </select>
+            <MenuSelect
+              name="role"
+              label="Role"
+              options={[
+                { value: "editor", label: "Editor" },
+                { value: "admin", label: "Admin" },
+              ]}
+              defaultValue="editor"
+            />
             <button type="submit" disabled={pending}>
               {pending ? "Inviting…" : "Invite"}
               <Send aria-hidden="true" />

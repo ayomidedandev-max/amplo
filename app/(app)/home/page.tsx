@@ -8,6 +8,8 @@ import Link from "next/link";
 import { SetupCard, type SetupStep } from "./setup-card";
 import { occasionFor } from "@/lib/occasion-prompt";
 import { OccasionPopup } from "./occasion-popup";
+import { ActionMenu } from "@/components/grow-menu";
+import { SwipeHint, SwipeRow } from "@/components/swipe-row";
 import { InstallBar } from "@/components/install-prompt";
 import {
   Archive,
@@ -22,7 +24,6 @@ import {
   RotateCcw,
   Trash2,
   Undo2,
-  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time";
@@ -402,7 +403,12 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                 {(upcoming as unknown as Post[]).map((p) => {
                   const { day, time } = dayAndTime(p.scheduled_at!, org.timezone);
                   return (
-                    <li key={p.id}>
+                    <SwipeRow
+                      key={p.id}
+                      action={cancelScheduledPost}
+                      fields={{ post_id: p.id }}
+                      label="Cancel this scheduled post"
+                    >
                       <span className="when-col">
                         <b>{day}</b>
                         <span className="muted">{time}</span>
@@ -420,20 +426,14 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                             Edit
                             <Pencil aria-hidden="true" />
                           </Link>
-                          <form action={cancelScheduledPost}>
-                            <input type="hidden" name="post_id" value={p.id} />
-                            <button type="submit" className="ghost small" aria-label="Cancel this scheduled post">
-                              Cancel
-                              <X aria-hidden="true" />
-                            </button>
-                          </form>
                         </div>
                       </div>
-                    </li>
+                    </SwipeRow>
                   );
                 })}
               </ul>
             )}
+            {upcoming && upcoming.length > 0 && <SwipeHint>Swipe right on a post to delete it.</SwipeHint>}
           </section>
 
           <div className="fold-group">
@@ -449,7 +449,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                       const { day, time } = dayAndTime(p.updated_at ?? p.created_at, org.timezone);
                       const ev = Array.isArray(p.events) ? p.events[0] : p.events;
                       return (
-                        <li key={p.id}>
+                        <SwipeRow key={p.id} action={deletePost} fields={{ post_id: p.id }} label="Delete this draft">
                           <span className="when-col">
                             <b>{day}</b>
                             <span className="muted">{time}</span>
@@ -479,16 +479,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                                 Continue
                                 <Pencil aria-hidden="true" />
                               </Link>
-                              <form action={deletePost}>
-                                <input type="hidden" name="post_id" value={p.id} />
-                                <button type="submit" className="ghost small" aria-label="Delete this draft">
-                                  Delete
-                                  <X aria-hidden="true" />
-                                </button>
-                              </form>
                             </div>
                           </div>
-                        </li>
+                        </SwipeRow>
                       );
                     },
                   )}
@@ -522,7 +515,12 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                     const { day, time } = dayAndTime(p.published_at ?? p.created_at, org.timezone);
                     const link = p.post_variants.find((v) => v.permalink)?.permalink;
                     return (
-                      <li key={p.id}>
+                      <SwipeRow
+                        key={p.id}
+                        action={deletePost}
+                        fields={{ post_id: p.id }}
+                        label="Delete this post from Amplo"
+                      >
                         <span className="when-col">
                           <b>{day}</b>
                           <span className="muted">{time}</span>
@@ -561,7 +559,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                           </div>
                         </div>
                         <PostMenu id={p.id} keepDays={keepDays} />
-                      </li>
+                      </SwipeRow>
                     );
                   })}
                 </ul>
@@ -579,7 +577,12 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                 </p>
                 <ul className="list">
                   {(deleted as unknown as Post[]).map((p) => (
-                    <li key={p.id}>
+                    <SwipeRow
+                      key={p.id}
+                      action={deletePostNow}
+                      fields={{ post_id: p.id }}
+                      label="Delete this post for good"
+                    >
                       {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                       <div className="item-body">
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
@@ -598,15 +601,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                             </button>
                           </form>
                           {p.media.length > 0 && <PostAgainButton id={p.id} />}
-                          <form action={deletePostNow}>
-                            <input type="hidden" name="post_id" value={p.id} />
-                            <button type="submit" className="ghost small">
-                              Delete now
-                            </button>
-                          </form>
                         </div>
                       </div>
-                    </li>
+                    </SwipeRow>
                   ))}
                 </ul>
               </details>
@@ -620,7 +617,7 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                 </summary>
                 <ul className="list">
                   {(archived as unknown as Post[]).map((p) => (
-                    <li key={p.id}>
+                    <SwipeRow key={p.id} action={deletePost} fields={{ post_id: p.id }} label="Delete this post">
                       {coverMedia(p) ? <Thumb media={coverMedia(p)} /> : <span className="thumb" />}
                       <div className="item-body">
                         <p className="caption">{p.caption || <i className="muted">No caption</i>}</p>
@@ -632,15 +629,9 @@ export default async function Home({ searchParams }: PageProps<"/home">) {
                               <ArchiveRestore aria-hidden="true" />
                             </button>
                           </form>
-                          <form action={deletePost}>
-                            <input type="hidden" name="post_id" value={p.id} />
-                            <button type="submit" className="ghost small">
-                              Delete
-                            </button>
-                          </form>
                         </div>
                       </div>
-                    </li>
+                    </SwipeRow>
                   ))}
                 </ul>
               </details>
@@ -714,29 +705,24 @@ function PostAgainButton({ id }: { id: string }) {
 /** "⋯" menu on each recent post: Archive or Delete (the app only; Instagram isn't touched). */
 function PostMenu({ id, keepDays }: { id: string; keepDays: number }) {
   return (
-    <details className="menu">
-      <summary aria-label="More actions">
-        <MoreHorizontal aria-hidden="true" />
-      </summary>
-      <div className="menu-panel" role="menu">
-        <form action={archivePost}>
-          <input type="hidden" name="post_id" value={id} />
-          <button type="submit" role="menuitem" className="menu-item">
-            <Archive aria-hidden="true" />
-            Archive
-            <span className="hint">Hide it, keep it</span>
-          </button>
-        </form>
-        <form action={deletePost}>
-          <input type="hidden" name="post_id" value={id} />
-          <button type="submit" role="menuitem" className="menu-item danger-text">
-            <Trash2 aria-hidden="true" />
-            Delete from {APP_NAME}
-            <span className="hint">Kept {keepDays} days. Instagram isn&apos;t changed.</span>
-          </button>
-        </form>
-      </div>
-    </details>
+    <ActionMenu label="More actions" trigger={<MoreHorizontal aria-hidden="true" />}>
+      <form action={archivePost}>
+        <input type="hidden" name="post_id" value={id} />
+        <button type="submit" role="menuitem" data-menu-item className="menu-item">
+          <Archive aria-hidden="true" />
+          Archive
+          <span className="hint">Hide it, keep it</span>
+        </button>
+      </form>
+      <form action={deletePost}>
+        <input type="hidden" name="post_id" value={id} />
+        <button type="submit" role="menuitem" data-menu-item className="menu-item danger-text">
+          <Trash2 aria-hidden="true" />
+          Delete from {APP_NAME}
+          <span className="hint">Kept {keepDays} days. Instagram isn&apos;t changed.</span>
+        </button>
+      </form>
+    </ActionMenu>
   );
 }
 

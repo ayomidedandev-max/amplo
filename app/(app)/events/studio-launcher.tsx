@@ -1,5 +1,6 @@
 "use client";
 
+import { MenuSelect } from "@/components/grow-menu";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { GOALS } from "@/lib/hype";
@@ -90,19 +91,12 @@ export function StudioLauncher({ enabled, minDate }: { enabled: boolean; minDate
               placeholder="e.g. Final-year law students and young lawyers in Lagos"
             />
           </label>
-          <label className="field">
-            <span>
-              Main goal <span className="hint">Optional</span>
-            </span>
-            <select name="goal" defaultValue="">
-              <option value="">Choose one</option>
-              {GOALS.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
-          </label>
+          <MenuSelect
+            name="goal"
+            label="Main goal"
+            optional
+            options={[{ value: "", label: "Not sure yet" }, ...GOALS.map((g) => ({ value: g, label: g }))]}
+          />
           <label className="field">
             <span>
               Vibe <span className="hint">Optional</span>

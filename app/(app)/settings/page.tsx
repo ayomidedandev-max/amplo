@@ -1,21 +1,27 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { EmptyState } from "@/components/shapes";
-import { accountHandle, accountKind, connectHref, PLATFORM_NAME } from "@/lib/platforms";
+import { accountHandle, accountKind, connectHref } from "@/lib/platforms";
 import Link from "next/link";
 import { chosenName, userPhoto } from "@/lib/names";
 import { AccountAvatar } from "@/components/account-avatar";
-import { Plus, Trash2, Unplug, UserMinus } from "lucide-react";
+import { Plus, Unplug, UserMinus } from "lucide-react";
 import { config } from "@/lib/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireWorkspace } from "@/lib/workspace";
 import { deleteHashtagSet, disconnectAccount, removeAccount } from "./actions";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { MenuSelect } from "@/components/grow-menu";
+import { SwipeHint, SwipeRow } from "@/components/swipe-row";
 import { CopyLink, InviteForm, WhatsAppShare } from "./invite-form";
 import { changeRole, removeMember, revokeInvite } from "./team-actions";
 import { Handover } from "./handover";
 
 export const metadata = { title: "Settings" };
+
+const ROLES = [
+  { value: "editor", label: "Editor" },
+  { value: "admin", label: "Admin" },
+];
 
 export default async function Settings({ searchParams }: PageProps<"/settings">) {
   const params = await searchParams;
@@ -113,74 +119,62 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         )}
         {accounts && accounts.length > 0 ? (
           <div>
-            {accounts.map((a) => (
-              <div key={a.id} className="account-row settings-account">
-                <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={44} />
-                <span className="settings-account-body">
-                  <b className="settings-account-name">{accountHandle(a.platform, a.username)}</b>
-                  <span className="settings-account-meta">
-                    <span className="muted small settings-account-kind">{accountKind(a.platform)}</span>
-                    <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
-                      {a.status === "connected"
-                        ? "Connected"
-                        : a.status === "expiring"
-                          ? "Expires soon"
-                          : "Disconnected"}
+            {accounts.map((a) => {
+              const row = (
+                <>
+                  <AccountAvatar platform={a.platform} username={a.username} avatarUrl={a.avatar_url} size={44} />
+                  <span className="settings-account-body">
+                    <b className="settings-account-name">{accountHandle(a.platform, a.username)}</b>
+                    <span className="settings-account-meta">
+                      <span className="muted small settings-account-kind">{accountKind(a.platform)}</span>
+                      <span className={`pill ${a.status === "connected" ? "published" : "failed"}`}>
+                        {a.status === "connected"
+                          ? "Connected"
+                          : a.status === "expiring"
+                            ? "Expires soon"
+                            : "Disconnected"}
+                      </span>
                     </span>
+                    {ownerName(a.id) && (
+                      <span className="muted small settings-account-owner">Connected by {ownerName(a.id)}</span>
+                    )}
                   </span>
-                  {ownerName(a.id) && (
-                    <span className="muted small settings-account-owner">Connected by {ownerName(a.id)}</span>
+                  {isAdmin && a.status !== "connected" && (
+                    <a href={connectHref(a.platform)} className="button secondary small">
+                      Reconnect
+                    </a>
                   )}
-                </span>
-                {isAdmin && (
-                  <span className="settings-account-actions">
-                    {a.status !== "connected" && (
-                      <a href={connectHref(a.platform)} className="button secondary small">
-                        Reconnect
-                      </a>
-                    )}
-                    {a.status === "disconnected" && (
-                      <ConfirmDialog
-                        trigger={
-                          <>
-                            <span className="btn-label">Remove</span>
-                            <Trash2 aria-hidden="true" />
-                          </>
-                        }
-                        triggerClassName="danger small icon-on-phone"
-                        triggerLabel={`Remove ${accountHandle(a.platform, a.username)}`}
-                        title={`Remove ${accountHandle(a.platform, a.username)}?`}
-                        proceedLabel="Remove"
-                        action={removeAccount}
-                        fields={{ account_id: a.id }}
-                      >
-                        <p>It disappears from this workspace&apos;s accounts.</p>
-                        <p>
-                          Posts already published stay on {PLATFORM_NAME[a.platform] ?? "the platform"}, and you can
-                          connect it again any time.
-                        </p>
-                      </ConfirmDialog>
-                    )}
-                    {a.status !== "disconnected" && (
-                      <form action={disconnectAccount}>
-                        <input type="hidden" name="account_id" value={a.id} />
-                        <button
-                          type="submit"
-                          className="danger small icon-on-phone"
-                          aria-label={`Disconnect ${accountHandle(a.platform, a.username)}`}
-                        >
-                          <span className="btn-label">Disconnect</span>
-                          <Unplug aria-hidden="true" />
-                        </button>
-                      </form>
-                    )}
-                  </span>
-                )}
-              </div>
-            ))}
+                </>
+              );
+              const look = "account-row settings-account";
+              if (!isAdmin)
+                return (
+                  <div key={a.id} className={look}>
+                    {row}
+                  </div>
+                );
+              const gone = a.status === "disconnected";
+              return (
+                <SwipeRow
+                  key={a.id}
+                  as="div"
+                  bodyClassName={look}
+                  action={gone ? removeAccount : disconnectAccount}
+                  fields={{ account_id: a.id }}
+                  label={`${gone ? "Remove" : "Disconnect"} ${accountHandle(a.platform, a.username)}`}
+                  icon={gone ? undefined : <Unplug aria-hidden="true" />}
+                  stays={!gone}
+                >
+                  {row}
+                </SwipeRow>
+              );
+            })}
           </div>
         ) : (
           <EmptyState>No accounts connected yet.</EmptyState>
+        )}
+        {isAdmin && accounts && accounts.length > 0 && (
+          <SwipeHint>Swipe right on an account to disconnect it, or on a teammate to remove them.</SwipeHint>
         )}
         <p className="small muted">
           {isAdmin
@@ -195,61 +189,64 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           <span className="pill">{members.length}</span>
         </div>
         <ul className="list">
-          {members.map((m) => (
-            <li key={m.id} style={{ alignItems: "center", flexWrap: "wrap" }}>
-              <UserAvatar name={m.name ?? m.email} photo={m.photo} size={36} />
-              <div className="item-body">
-                <b style={{ overflowWrap: "anywhere" }}>
-                  {m.name ?? m.email}
-                  {m.id === user.id && <span className="muted"> (you)</span>}
-                </b>
-                {m.name && (
-                  <span className="small muted" style={{ overflowWrap: "anywhere" }}>
-                    {m.email}
-                  </span>
-                )}
-                {!m.name && m.id === user.id && (
-                  <Link href="/account/edit" className="small">
-                    Add your name
-                  </Link>
-                )}
-              </div>
-              {isAdmin ? (
-                <div className="row-start team-controls">
-                  <form action={changeRole} className="row-start" style={{ gap: 6 }}>
-                    <input type="hidden" name="user_id" value={m.id} />
-                    <select
-                      name="role"
-                      defaultValue={m.role}
-                      aria-label={`Role for ${m.name ?? m.email}`}
-                      style={{ width: "auto", minHeight: 36, padding: "4px 8px" }}
-                    >
-                      <option value="editor">Editor</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                    <button type="submit" className="ghost small">
-                      Save
-                    </button>
-                  </form>
-                  {m.id !== user.id && (
-                    <form action={removeMember}>
-                      <input type="hidden" name="user_id" value={m.id} />
-                      <button
-                        type="submit"
-                        className="danger small icon-on-phone"
-                        aria-label={`Remove ${m.name ?? m.email}`}
-                      >
-                        <span className="btn-label">Remove</span>
-                        <UserMinus aria-hidden="true" />
-                      </button>
-                    </form>
+          {members.map((m) => {
+            const who = m.name ?? m.email;
+            const row = (
+              <>
+                <UserAvatar name={who} photo={m.photo} size={36} />
+                <div className="item-body">
+                  <b style={{ overflowWrap: "anywhere" }}>
+                    {who}
+                    {m.id === user.id && <span className="muted"> (you)</span>}
+                  </b>
+                  {m.name && (
+                    <span className="small muted" style={{ overflowWrap: "anywhere" }}>
+                      {m.email}
+                    </span>
+                  )}
+                  {!m.name && m.id === user.id && (
+                    <Link href="/account/edit" className="small">
+                      Add your name
+                    </Link>
                   )}
                 </div>
-              ) : (
-                <span className="pill">{m.role === "admin" ? "Admin" : "Editor"}</span>
-              )}
-            </li>
-          ))}
+                {isAdmin ? (
+                  <form action={changeRole} className="team-role">
+                    <input type="hidden" name="user_id" value={m.id} />
+                    <MenuSelect
+                      key={m.role}
+                      compact
+                      name="role"
+                      label={`Role for ${who}`}
+                      options={ROLES}
+                      defaultValue={m.role}
+                      submitOnPick={m.id !== user.id}
+                      // Your own role waits for Save, so one tap can't lock you out of admin
+                      saveButton={m.id === user.id}
+                    />
+                  </form>
+                ) : (
+                  <span className="pill">{m.role === "admin" ? "Admin" : "Editor"}</span>
+                )}
+              </>
+            );
+            return isAdmin && m.id !== user.id ? (
+              <SwipeRow
+                key={m.id}
+                bodyClassName="team-row"
+                action={removeMember}
+                fields={{ user_id: m.id }}
+                label={`Remove ${who}`}
+                icon={<UserMinus aria-hidden="true" />}
+              >
+                {row}
+              </SwipeRow>
+            ) : (
+              <li key={m.id} className="team-row">
+                {row}
+              </li>
+            );
+          })}
         </ul>
 
         {isAdmin && (
@@ -261,7 +258,13 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                   {pending.map((i) => {
                     const link = `${config.appUrl}/invite/${i.token}`;
                     return (
-                      <li key={i.id} style={{ alignItems: "center", flexWrap: "wrap" }}>
+                      <SwipeRow
+                        key={i.id}
+                        bodyClassName="wrap-row"
+                        action={revokeInvite}
+                        fields={{ invite_id: i.id }}
+                        label={`Cancel the invite for ${i.email}`}
+                      >
                         <div className="item-body">
                           <b style={{ overflowWrap: "anywhere" }}>{i.email}</b>
                           <span className="small muted">
@@ -276,14 +279,8 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                         <div className="row-start">
                           <CopyLink link={link} compact />
                           <WhatsAppShare link={link} workspace={org.name} />
-                          <form action={revokeInvite}>
-                            <input type="hidden" name="invite_id" value={i.id} />
-                            <button type="submit" className="ghost small">
-                              Cancel invite
-                            </button>
-                          </form>
                         </div>
-                      </li>
+                      </SwipeRow>
                     );
                   })}
                 </ul>
@@ -310,20 +307,14 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         {hashtagSets && hashtagSets.length > 0 ? (
           <ul className="list">
             {hashtagSets.map((h) => (
-              <li key={h.id} style={{ alignItems: "center" }}>
+              <SwipeRow key={h.id} action={deleteHashtagSet} fields={{ set_id: h.id }} label={`Delete set ${h.name}`}>
                 <div className="item-body">
                   <b>{h.name}</b>
                   <span className="small muted" style={{ overflowWrap: "anywhere" }}>
                     {(h.tags as string[]).join(" ")}
                   </span>
                 </div>
-                <form action={deleteHashtagSet}>
-                  <input type="hidden" name="set_id" value={h.id} />
-                  <button type="submit" className="ghost small" aria-label={`Delete set ${h.name}`}>
-                    Delete
-                  </button>
-                </form>
-              </li>
+              </SwipeRow>
             ))}
           </ul>
         ) : (

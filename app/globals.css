@@ -1539,52 +1539,6 @@ details.fold[open] > summary::after {
 details.fold[open] > summary {
   margin-bottom: 8px;
 }
-.menu {
-  position: relative;
-  margin-left: auto;
-  flex: none;
-  margin-top: -6px;
-  margin-right: -6px;
-}
-.menu > summary {
-  list-style: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--muted);
-  border: 1px solid transparent;
-}
-.menu > summary::-webkit-details-marker {
-  display: none;
-}
-.menu > summary:hover,
-.menu[open] > summary {
-  background: var(--field);
-  border-color: var(--border);
-  color: var(--text);
-}
-.menu > summary svg {
-  width: 20px;
-  height: 20px;
-}
-.menu-panel {
-  position: absolute;
-  right: 0;
-  top: 40px;
-  z-index: 20;
-  min-width: 240px;
-  padding: 6px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-  display: grid;
-  gap: 2px;
-}
 .menu-item {
   width: 100%;
   justify-content: flex-start;
@@ -2890,22 +2844,6 @@ button.skip:hover {
   }
 }
 
-/* Cards rise in gently when a page opens */
-.page > * {
-  animation: rise-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.page > *:nth-child(2) {
-  animation-delay: 0.04s;
-}
-.page > *:nth-child(3) {
-  animation-delay: 0.08s;
-}
-.page > *:nth-child(4) {
-  animation-delay: 0.12s;
-}
-.page > *:nth-child(n + 5) {
-  animation-delay: 0.16s;
-}
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -2941,8 +2879,7 @@ button:active {
   .auth-sparkle,
   .onboard-sparkle,
   .greeting-sparkle,
-  .deco-twinkle,
-  .page > * {
+  .deco-twinkle {
     animation: none;
   }
   .button:active,
@@ -3116,7 +3053,8 @@ button:active {
   gap: 12px;
   padding: 10px 0;
 }
-.settings-account + .settings-account {
+.settings-account + .settings-account,
+.swipe + .swipe:has(> .settings-account) {
   border-top: 1px solid var(--border);
 }
 .settings-account-body {
@@ -5138,7 +5076,6 @@ button.library-all {
   padding: 12px 10px 12px 12px;
   display: grid;
   gap: 10px;
-  animation: install-in 0.35s ease;
   transition:
     opacity 0.25s ease,
     transform 0.25s ease;
@@ -5146,12 +5083,6 @@ button.library-all {
 .install-bar.leaving {
   opacity: 0;
   transform: translateY(-6px);
-}
-@keyframes install-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
 }
 .install-row {
   display: flex;
@@ -5380,14 +5311,14 @@ button.library-all {
   display: grid;
   gap: 12px;
 }
-.hype-list li {
+.hype-item {
   display: grid;
   gap: 6px;
   padding: 14px;
   border-radius: 16px;
   background: var(--soft-fill);
 }
-.hype-list li.added {
+.hype-item.added {
   opacity: 0.7;
 }
 .hype-when {
@@ -7713,4 +7644,308 @@ button.share-tile {
 .share-links a > svg:last-child {
   width: 13px;
   height: 13px;
+}
+
+/* Menus that grow out of their button */
+.grow-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: min(380px, calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 18px 48px rgb(20 18 31 / 0.24);
+  opacity: 0;
+  transform: scale(var(--from-x, 0.4), var(--from-y, 0.2));
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 1, 1),
+    opacity 0.16s ease 0.04s,
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+}
+.grow-menu:popover-open {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.34s cubic-bezier(0.3, 1.28, 0.5, 1),
+    opacity 0.12s ease,
+    display 0.34s allow-discrete,
+    overlay 0.34s allow-discrete;
+}
+@starting-style {
+  .grow-menu:popover-open {
+    opacity: 0;
+    transform: scale(var(--from-x, 0.4), var(--from-y, 0.2));
+  }
+}
+.grow-menu::backdrop {
+  background: transparent;
+}
+.grow-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px 8px 10px;
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  gap: 10px;
+  justify-content: start;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+.grow-item:hover,
+.grow-item:focus-visible {
+  background: var(--soft-fill);
+  filter: none;
+  outline: none;
+}
+.grow-item svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  opacity: 0;
+}
+.grow-item[aria-selected="true"] {
+  font-weight: 700;
+}
+.grow-item[aria-selected="true"] svg {
+  opacity: 1;
+}
+.grow-menu .menu-item {
+  border-radius: 14px;
+}
+.action-menu {
+  margin: -6px -6px 0 auto;
+  flex: none;
+}
+button.action-menu-button {
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+}
+button.action-menu-button:hover,
+button.action-menu-button[aria-expanded="true"] {
+  background: var(--soft-fill);
+  color: var(--text);
+}
+.menu-select {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  cursor: pointer;
+}
+.menu-row-label {
+  flex: none;
+  max-width: 60%;
+  font-weight: 600;
+}
+button.menu-value {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+button.menu-value:hover {
+  background: transparent;
+  filter: none;
+}
+button.menu-value.empty {
+  color: var(--muted);
+  font-weight: 500;
+}
+.menu-value > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-value svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.75;
+}
+.menu-field[class] {
+  position: absolute;
+  right: 20px;
+  bottom: 0;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.menu-select.compact .menu-row {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.input-row > .menu-select {
+  flex: 1;
+}
+
+/* Rows that show their delete button when swiped */
+.swipe {
+  --swipe: 0;
+  position: relative;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+.swipe-body {
+  position: relative;
+  z-index: 1;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+button.swipe-delete {
+  position: absolute;
+  top: calc(50% - 24px);
+  right: 8px;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #d92d3a;
+  color: #fff;
+  opacity: var(--swipe);
+  transform: scale(calc(0.5 + 0.5 * var(--swipe)));
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.swipe[data-side="left"] > .swipe-delete {
+  right: auto;
+  left: 8px;
+}
+.swipe-delete svg {
+  width: 20px;
+  height: 20px;
+}
+.swipe[aria-busy="true"] > .swipe-body {
+  opacity: 0.5;
+}
+button.swipe-delete:focus-visible {
+  z-index: 2;
+  opacity: 1;
+  transform: none;
+}
+.list > .swipe,
+.campaign-steps > .swipe {
+  display: block;
+  padding: 0;
+}
+.list > .swipe > .swipe-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 0;
+}
+.list > .swipe:first-child > .swipe-body {
+  padding-top: 4px;
+}
+.campaign-steps > .swipe > .swipe-body {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  padding: 14px 0;
+}
+/* A little room at the sides, so the ring around account photos isn't cut */
+.swipe:has(> .settings-account) {
+  margin-inline: -6px;
+}
+.swipe > .settings-account {
+  padding-inline: 6px;
+}
+.list > .team-row,
+.list > .swipe > .team-row {
+  align-items: center;
+}
+.list > .swipe > .wrap-row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.team-role {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: 0 0 0 auto;
+}
+.swipe-hint {
+  margin: 4px 0 0;
+}
+/* Mouse and trackpad: the button waits at the end of the row */
+@media (hover: hover) and (pointer: fine) {
+  .swipe {
+    padding-right: 48px !important;
+  }
+  button.swipe-delete,
+  .swipe[data-side="left"] > .swipe-delete {
+    left: auto;
+    right: 0;
+    top: calc(50% - 19px);
+    width: 38px;
+    height: 38px;
+    background: transparent;
+    color: var(--bad);
+    transform: none;
+  }
+  .swipe:hover > .swipe-delete,
+  .swipe:focus-within > .swipe-delete {
+    opacity: 1;
+  }
+  button.swipe-delete:hover {
+    background: var(--soft-fill);
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grow-menu,
+  .grow-menu:popover-open,
+  .swipe-body,
+  button.swipe-delete {
+    transition: none;
+  }
 }

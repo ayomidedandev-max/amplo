@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
+import { MenuSelect } from "@/components/grow-menu";
 import { ORG_KINDS } from "@/lib/org-kinds";
 import { saveWorkspace, type WorkspaceState } from "../actions";
 
@@ -63,19 +64,14 @@ export function DetailsForm({
           placeholder="e.g. Brightpath Consulting"
         />
       </label>
-      <label className="field">
-        What does your organization specialize in?
-        <select name="kind" required value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="" disabled>
-            Choose one
-          </option>
-          {ORG_KINDS.map((k) => (
-            <option key={k.value} value={k.value}>
-              {k.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <MenuSelect
+        name="kind"
+        label="What you do"
+        required
+        options={ORG_KINDS.map((k) => ({ value: k.value, label: k.label }))}
+        value={kind}
+        onChange={setKind}
+      />
       {kind === "other" && (
         <label className="field">
           Tell us in a few words
@@ -115,17 +111,14 @@ export function DetailsForm({
           placeholder="e.g. Helping small businesses grow since 2015"
         />
       </label>
-      <label className="field">
-        Time zone
-        <span className="hint">Scheduled posts go out at this local time</span>
-        <select name="timezone" value={tz} onChange={(e) => setTz(e.target.value)}>
-          {zones.map(([z, label]) => (
-            <option key={z} value={z}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <MenuSelect
+        name="timezone"
+        label="Time zone"
+        hint="Scheduled posts go out at this local time"
+        options={zones.map(([value, label]) => ({ value, label }))}
+        value={tz}
+        onChange={setTz}
+      />
       {another && <input type="hidden" name="another" value="1" />}
       {state.status === "error" && <p className="notice error">{state.message}</p>}
       <button type="submit" className="block" disabled={pending}>
